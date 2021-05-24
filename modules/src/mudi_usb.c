@@ -1,0 +1,321 @@
+/*
+ * mudi_usb.c
+ *
+ *  Created on: 16/apr/2021
+ *      Author: MarcoLetteri
+ */
+
+#include "mudi.h"
+
+mudi_usb_config_t muc;
+static midi_sysex_state_t sysex_state;
+
+static THD_WORKING_AREA(usb_midi_thread_wa, 512 + MUDI_MIDI_USB_SYSEX_MAX_LEN);
+static THD_FUNCTION(usb_midi_thread, arg) {
+	(void) arg;
+	chRegSetThreadName("midi_receiver");
+
+	midi_pkt_t pkt;
+	chDbgCheck(sizeof(pkt) == 4);
+
+	while (1) {
+		if (!chnReadTimeout(muc.midiusbdriver, (uint8_t * )&pkt, 4,
+				TIME_INFINITE)) {
+			//USB not active, yuck
+			chThdSleepMilliseconds(10);
+		}
+		mudi_midi_usb_receivePacket(&pkt);
+	}
+}
+
+static inline long midiusb_min(long a, long b) {
+	return (a < b) ? a : b;
+}
+
+void mudi_midi_usb_init(MidiUSBDriver *mdu, USBConfig* uc,
+		MidiUSBConfig* muconf) {
+	muc.midiusbdriver = mdu;
+	muc.usbconfig = uc;
+	muc.midiusbcfg = muconf;
+
+	mduObjectInit(muc.midiusbdriver);
+}
+
+void mudi_midi_usb_start() {
+	muc.midiusbdriver->deviceID = USB_DEVICE_ID;
+
+	mduStart(muc.midiusbdriver, muc.midiusbcfg);
+	usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
+
+	chThdCreateStatic(usb_midi_thread_wa, sizeof(usb_midi_thread_wa),
+	NORMALPRIO + 1, usb_midi_thread, NULL);
+}
+
+void mudi_midi_usb_send(mudi_message_t* swm) {
+	uint8_t mlen = mudi_utils_get_midi_message_length(swm->msg_data[0]);
+
+	switch (mlen) {
+	case (0):
+		mudi_midi_usb_send_sysexclusive(1, (uint8_t *) &swm->msg_data[1],
+				swm->msg_len);
+		break;
+	case (1):
+		mudi_midi_usb_MidiSend1(1, swm->msg_data[0]);
+		break;
+	case (2):
+		mudi_midi_usb_MidiSend2(1, swm->msg_data[0],
+				swm->msg_data[1] & 0b01111111);
+		break;
+	case (3):
+		mudi_midi_usb_MidiSend3(1, swm->msg_data[0],
+				swm->msg_data[1] & 0b01111111, swm->msg_data[2] & 0b01111111);
+		break;
+	}
+}
+
+//---------------------------------------------------------------------------------
+// the Send etc, work for everything except Sysex
+static uint8_t calcDS1(uint8_t b0) {
+	return (b0 & 0xF0) >> 4;
+
+}
+//---------------------------------------------------------------------------------
+static uint8_t calcCIN1(uint8_t port, uint8_t b0) {
+	uint8_t ds = calcDS1(b0);
+	uint8_t cin = (((port - 1) & 0x0F) << 4) | ds;
+	return cin;
+}
+
+//---------------------------------------------------------------------------------
+void mudi_midi_usb_MidiSend1(uint8_t port, uint8_t b0) {
+	uint8_t tx[4];
+	tx[0] = calcCIN1(port, b0);
+	tx[1] = b0;
+	tx[2] = 0;
+	tx[3] = 0;
+
+	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+}
+//---------------------------------------------------------------------------------
+void mudi_midi_usb_MidiSend2(uint8_t port, uint8_t b0, uint8_t b1) {
+	uint8_t tx[4];
+	tx[0] = calcCIN1(port, b0);
+	tx[1] = b0;
+	tx[2] = b1;
+	tx[3] = 0;
+
+	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+}
+//---------------------------------------------------------------------------------
+void mudi_midi_usb_MidiSend3(uint8_t port, uint8_t b0, uint8_t b1, uint8_t b2) {
+	uint8_t tx[4];
+	tx[0] = calcCIN1(port, b0);
+	tx[1] = b0;
+	tx[2] = b1;
+	tx[3] = b2;
+
+	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+}
+//---------------------------------------------------------------------------------
+
+void mudi_midi_usb_send_sysexclusive(uint8_t port, uint8_t * sysdata,
+		size_t len) {
+	uint8_t tx[4];
+	port = (((port - 1) & 0x0F) << 4);
+
+	// SysEx Start
+	tx[0] = port | 0x04;
+	tx[1] = 0xF0;
+	tx[2] = SYSEXCL_MANUF1;
+	tx[3] = SYSEXCL_MANUF2;
+	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+
+	tx[0] = port | 0x04;
+	tx[1] = SYSEXCL_MANUF3;
+	tx[2] = muc.midiusbdriver->deviceID;
+	tx[3] = SYSEXCL_MODEL;
+	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+
+	while (len > 2) {
+		tx[0] = port | 0x04;
+		tx[1] = sysdata[0];
+		tx[2] = sysdata[1];
+		tx[3] = sysdata[2];
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+
+		sysdata += 3;
+		len -= 3;
+	}
+
+	// left with 2 bytes or less
+	switch (len) {
+	case 0:
+		tx[0] = port | 0x05;
+		tx[1] = 0xf7;
+		tx[2] = 0;
+		tx[3] = 0;
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		break;
+
+	case 1:
+		tx[0] = port | 0x06;
+		tx[1] = sysdata[0];
+		tx[2] = 0xf7;
+		tx[3] = 0;
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		break;
+
+	case 2:
+		tx[0] = port | 0x07;
+		tx[1] = sysdata[0];
+		tx[2] = sysdata[1];
+		tx[3] = 0xf7;
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		break;
+
+	default:
+		chDbgCheck(FALSE);
+		break;
+	}
+}
+
+//---------------------------------------------------------------------------------
+void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
+	size_t sysex_bytes_avail;
+	int received;
+
+	mudi_message_t msg;
+
+	switch (pkt->type) {
+	case 0x2:
+		//0x2 2 Two-byte System Common messages like MTC, SongSelect, etc.
+		break;
+	case 0x3:
+		//0x3 3 Three-byte System Common messages like SPP, etc.
+		break;
+	case 0x4:
+		// SysEx Start Or Continue
+		if ((pkt->b[0] == 0xF0) && (pkt->b[1] == SYSEXCL_MANUF1)
+				&& (pkt->b[2] == SYSEXCL_MANUF2)) //Start
+				{
+			sysex_state.len = 0;
+		}
+		// else
+		{
+			sysex_bytes_avail = sizeof(sysex_state.buf) - sysex_state.len;
+			memcpy(&(sysex_state.buf[sysex_state.len]), &(pkt->b[0]),
+					midiusb_min(sysex_bytes_avail, 3));
+			sysex_state.len += midiusb_min(sysex_bytes_avail, 3);
+		}
+		break;
+
+		// SysEx ends
+	case 0x5:
+	case 0x6:
+	case 0x7:
+		received = pkt->type - 4;
+		if (pkt->b[received - 1] == 0xF7) {
+			//do not copy the F7
+			--received;
+			sysex_bytes_avail = sizeof(sysex_state.buf) - sysex_state.len;
+			memcpy(&(sysex_state.buf[sysex_state.len]), &(pkt->b[0]),
+					midiusb_min(sysex_bytes_avail, received));
+			sysex_state.len += midiusb_min(sysex_bytes_avail, received);
+
+			if (sysex_state.len > 0) //at least 1 byte data
+					{
+				//F0 and F7 not passed
+				mudi_api_parse_message(&(sysex_state.buf[1]), sysex_state.len - 1);
+			}
+		}
+		sysex_state.len = 0;
+		break;
+	case 0x8:
+	case 0x9: {
+		//0x8 3 Note-off
+		//0x9 3 Note-on
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_NOTE_MSG_EVENT;
+		msg.msg_data[0] = pkt->b[0];
+		msg.msg_data[1] = pkt->b[1];
+		msg.msg_data[2] = pkt->b[2];
+		msg.msg_len = 3;
+		mudi_engine_send_message(&msg, 0);
+		break;
+	}
+	case 0xA:
+		//0xA 3 Poly-KeyPress
+		break;
+	case 0xB: {
+		//0xB 3 Control Change
+		break;
+	}
+	case 0xC:
+	case 0xD:
+		//0xC 2 Program Change
+		//0xD 2 Channel Pressure
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT;
+		msg.msg_data[0] = pkt->b[0];
+		msg.msg_data[1] = pkt->b[1];
+		msg.msg_data[2] = 0;
+		msg.msg_len = 3;
+		mudi_engine_send_message(&msg, 0);
+		break;
+	case 0xE:
+		//0xE 3 PitchBend Change
+		break;
+	case 0xF: {
+		msg.sender = MUDI_MIDI_USB_MODULE_ID;
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT;
+
+		switch (pkt->b[0]) {
+		case (MIDI_TIMING_CLOCK): {
+			mudi_transport_parse_timing_message(msg.sender);
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_START): {
+			mudi_transport_play(0);
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_STOP): {
+			mudi_transport_stop(1);
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_CONTINUE): {
+			mudi_transport_play(0);
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_SONG_POSITION): {
+			mudi_transport_stop(1);
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_data[1] = pkt->b[1];
+			msg.msg_data[2] = pkt->b[2];
+			msg.msg_len = 3;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+			break;
+
+		default:
+			break;
+		}
+		break;
+	}
+	}
+}

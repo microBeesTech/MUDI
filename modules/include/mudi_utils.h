@@ -1,0 +1,25 @@
+/*
+ * mudi_utils.h
+ *
+ *  Created on: 15/apr/2021
+ *      Author: MarcoLetteri
+ */
+
+#ifndef MUDI_MODULES_INCLUDE_MUDI_UTILS_H_
+#define MUDI_MODULES_INCLUDE_MUDI_UTILS_H_
+
+uint8_t mudi_utils_get_midi_message_length(uint8_t status);
+
+uint8_t mudi_utils_is_note_on_or_off(uint8_t status, uint8_t velocity);
+uint8_t mudi_utils_is_note_on(uint8_t status, uint8_t velocity);
+uint8_t mudi_utils_is_note_off(uint8_t status, uint8_t velocity);
+
+uint8_t mudi_utils_is_channel_voice_or_mode_message(uint8_t status);
+uint8_t mudi_utils_is_sysex_message(uint8_t status);
+
+uint8_t mudi_utils_data_to_sysex(uint8_t *data, uint8_t *sysex, uint8_t len);
+uint8_t mudi_utils_sysex_to_data(uint8_t *sysex, uint8_t *data, uint8_t len);
+
+systime_t mudi_utils_get_time_delta(systime_t start, systime_t end);
+
+#endif /* MUDI_MODULES_INCLUDE_MUDI_UTILS_H_ */
