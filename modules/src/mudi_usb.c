@@ -19,8 +19,7 @@ static THD_FUNCTION(usb_midi_thread, arg) {
 	chDbgCheck(sizeof(pkt) == 4);
 
 	while (1) {
-		if (!chnReadTimeout(muc.midiusbdriver, (uint8_t * )&pkt, 4,
-				TIME_INFINITE)) {
+		if (!chnReadTimeout(muc.midiusbdriver, (uint8_t * )&pkt, 4, TIME_INFINITE)) {
 			//USB not active, yuck
 			chThdSleepMilliseconds(10);
 		}
@@ -32,8 +31,7 @@ static inline long midiusb_min(long a, long b) {
 	return (a < b) ? a : b;
 }
 
-void mudi_midi_usb_init(MidiUSBDriver *mdu, USBConfig* uc,
-		MidiUSBConfig* muconf) {
+void mudi_midi_usb_init(MidiUSBDriver *mdu, USBConfig* uc, MidiUSBConfig* muconf) {
 	muc.midiusbdriver = mdu;
 	muc.usbconfig = uc;
 	muc.midiusbcfg = muconf;
@@ -47,8 +45,7 @@ void mudi_midi_usb_start() {
 	mduStart(muc.midiusbdriver, muc.midiusbcfg);
 	usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
 
-	chThdCreateStatic(usb_midi_thread_wa, sizeof(usb_midi_thread_wa),
-	NORMALPRIO + 1, usb_midi_thread, NULL);
+	chThdCreateStatic(usb_midi_thread_wa, sizeof(usb_midi_thread_wa), NORMALPRIO + 1, usb_midi_thread, NULL);
 }
 
 void mudi_midi_usb_send(mudi_message_t* swm) {
@@ -56,19 +53,16 @@ void mudi_midi_usb_send(mudi_message_t* swm) {
 
 	switch (mlen) {
 	case (0):
-		mudi_midi_usb_send_sysexclusive(1, (uint8_t *) &swm->msg_data[1],
-				swm->msg_len);
+		mudi_midi_usb_send_sysexclusive(1, (uint8_t *) &swm->msg_data[1], swm->msg_len);
 		break;
 	case (1):
 		mudi_midi_usb_MidiSend1(1, swm->msg_data[0]);
 		break;
 	case (2):
-		mudi_midi_usb_MidiSend2(1, swm->msg_data[0],
-				swm->msg_data[1] & 0b01111111);
+		mudi_midi_usb_MidiSend2(1, swm->msg_data[0], swm->msg_data[1] & 0b01111111);
 		break;
 	case (3):
-		mudi_midi_usb_MidiSend3(1, swm->msg_data[0],
-				swm->msg_data[1] & 0b01111111, swm->msg_data[2] & 0b01111111);
+		mudi_midi_usb_MidiSend3(1, swm->msg_data[0], swm->msg_data[1] & 0b01111111, swm->msg_data[2] & 0b01111111);
 		break;
 	}
 }
@@ -118,8 +112,7 @@ void mudi_midi_usb_MidiSend3(uint8_t port, uint8_t b0, uint8_t b1, uint8_t b2) {
 }
 //---------------------------------------------------------------------------------
 
-void mudi_midi_usb_send_sysexclusive(uint8_t port, uint8_t * sysdata,
-		size_t len) {
+void mudi_midi_usb_send_sysexclusive(uint8_t port, uint8_t * sysdata, size_t len) {
 	uint8_t tx[4];
 	port = (((port - 1) & 0x0F) << 4);
 
@@ -195,16 +188,14 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		break;
 	case 0x4:
 		// SysEx Start Or Continue
-		if ((pkt->b[0] == 0xF0) && (pkt->b[1] == SYSEXCL_MANUF1)
-				&& (pkt->b[2] == SYSEXCL_MANUF2)) //Start
+		if ((pkt->b[0] == 0xF0) && (pkt->b[1] == SYSEXCL_MANUF1) && (pkt->b[2] == SYSEXCL_MANUF2)) //Start
 				{
 			sysex_state.len = 0;
 		}
 		// else
 		{
 			sysex_bytes_avail = sizeof(sysex_state.buf) - sysex_state.len;
-			memcpy(&(sysex_state.buf[sysex_state.len]), &(pkt->b[0]),
-					midiusb_min(sysex_bytes_avail, 3));
+			memcpy(&(sysex_state.buf[sysex_state.len]), &(pkt->b[0]), midiusb_min(sysex_bytes_avail, 3));
 			sysex_state.len += midiusb_min(sysex_bytes_avail, 3);
 		}
 		break;
@@ -218,8 +209,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			//do not copy the F7
 			--received;
 			sysex_bytes_avail = sizeof(sysex_state.buf) - sysex_state.len;
-			memcpy(&(sysex_state.buf[sysex_state.len]), &(pkt->b[0]),
-					midiusb_min(sysex_bytes_avail, received));
+			memcpy(&(sysex_state.buf[sysex_state.len]), &(pkt->b[0]), midiusb_min(sysex_bytes_avail, received));
 			sysex_state.len += midiusb_min(sysex_bytes_avail, received);
 
 			if (sysex_state.len > 0) //at least 1 byte data
