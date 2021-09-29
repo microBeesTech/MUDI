@@ -238,15 +238,25 @@ void mudi_transport_init() {
 	}
 
 	mudi_transport_reset();
-	mudi_transport_configure_timer();
+	//mudi_transport_configure_timer();
 
 	if (mudi_config.transport_config.use_gate_start) {
-		palEnableLineEvent(mudi_config.transport_config.sync_in_gate_line, PAL_EVENT_MODE_BOTH_EDGES);
-		palSetLineCallback(mudi_config.transport_config.sync_in_gate_line, transport_engine_gateSyncCallBack, NULL);
+		if (mudi_config.transport_config.sync_in_gate_line) {
+#if defined(PAL_USE_CALLBACKS) && PAL_USE_CALLBACKS == TRUE
+			palEnableLineEvent(mudi_config.transport_config.sync_in_gate_line, PAL_EVENT_MODE_BOTH_EDGES);
+			palSetLineCallback(mudi_config.transport_config.sync_in_gate_line, transport_engine_gateSyncCallBack, NULL);
+#else
+#error "You must enable PAL_USE_CALLBACKS in halconf.h"
+#endif
+		}
 	}
 
+#if defined(PAL_USE_CALLBACKS) && PAL_USE_CALLBACKS == TRUE
 	palEnableLineEvent(mudi_config.transport_config.sync_in_clock_line, PAL_EVENT_MODE_BOTH_EDGES);
 	palSetLineCallback(mudi_config.transport_config.sync_in_clock_line, transport_engine_clockSyncCallBack, NULL);
+#else
+#error "You must enable PAL_USE_CALLBACKS in halconf.h"
+#endif
 }
 
 void mudi_transport_reset() {
@@ -377,8 +387,8 @@ void mudi_transport_stop(uint8_t safe) {
 		}
 		}
 	} else {
-		 transport_play.status = MT_STATUS_STOP;
-		 mudi_transport_reset();
+		transport_play.status = MT_STATUS_STOP;
+		mudi_transport_reset();
 	}
 
 }

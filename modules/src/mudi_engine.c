@@ -43,11 +43,11 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				/*uint16_t tickNum = (mm->msg_data[0] << 8) | mm->msg_data[1];
 
-				if (tickNum == 0) {
-					mudi_test_sendNoteON(36, 64);
-				} else if (tickNum == (MT_ENGINE_TPQN/2)) {
-					mudi_test_sendNoteOFF(36, 64);
-				}*/
+				 if (tickNum == 0) {
+				 mudi_test_sendNoteON(36, 64);
+				 } else if (tickNum == (MT_ENGINE_TPQN/2)) {
+				 mudi_test_sendNoteOFF(36, 64);
+				 }*/
 				break;
 			}
 			case (MUDI_MSG_CODE_TRIG_IN_CLOCK_EVENT): {
@@ -88,6 +88,10 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 			case (MUDI_MSG_CODE_SYNC_GATE_IN_EVENT): {
 				break;
 			}
+			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
+				(*cb_ptr)(mm);
+				break;
+			}
 			}
 
 			(void) chMBPostTimeout(&free_buffers, (msg_t) mm, TIME_IMMEDIATE);
@@ -107,11 +111,23 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config) {
 
 	chThdCreateStatic(waProcessMessageThread, sizeof(waProcessMessageThread), NORMALPRIO + 5, ProcessMessageThread, NULL);
 
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 	mudi_transport_init();
 	mudi_transport_configure(config->transport_config.sync_source, config->transport_config.sync_out_ppq, config->transport_config.tap_messages);
 	mudi_transport_set_scale(config->transport_config.scale);
+#endif
+
+#if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 	mudi_leds_init(config->leds_config.leds_line_CS, config->leds_config.leds_line_SDO, config->leds_config.leds_line_SCLK, config->leds_config.leds_line_OE, config->leds_config.leds_polarity);
+#endif
+
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 	mudi_midi_serial_init(config->midi_serial_config.serialDriver);
+#endif
+
+#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
+	mudi_keyboard_init();
+#endif
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -146,9 +162,24 @@ void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
 }
 
 void mudi_engine_start() {
+#if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
 	mudi_midi_usb_start();
 	chThdSleepMilliseconds(500);
+#endif
+
+#if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 	mudi_leds_start();
+#endif
+
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 	mudi_transport_start();
+#endif
+
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 	mudi_midi_serial_start();
+#endif
+
+#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
+	mudi_keyboard_start();
+#endif
 }

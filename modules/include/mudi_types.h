@@ -35,9 +35,21 @@ typedef struct {
 	sysinterval_t led_time;
 } mudi_leds_config_t;
 
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 typedef struct {
 	SerialDriver* serialDriver;
 } mudi_midi_serial_config_t;
+#endif
+
+#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
+typedef struct {
+	GPTDriver * gptDriver;
+	ioline_t in_lines[8];
+	ioline_t out_lines[11];
+	uint8_t num_in_lines;
+	uint8_t num_out_lines;
+} mudi_keyboard_config_t;
+#endif
 
 typedef struct {
 	uint16_t mailboxes_reset_cnt;
@@ -48,8 +60,15 @@ typedef struct {
 typedef struct {
 	mudi_debug_t debug;
 	mudi_transport_config_t transport_config;
+#if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 	mudi_leds_config_t leds_config;
+#endif
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 	mudi_midi_serial_config_t midi_serial_config;
+#endif
+#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
+	mudi_keyboard_config_t keyboard_config;
+#endif
 } mudi_config_t;
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_TYPES_H_ */

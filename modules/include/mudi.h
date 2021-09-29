@@ -24,15 +24,30 @@
 #include "mudi_api.h"
 
 #include "mudi_engine.h"
-#include "mudi_transport.h"
-#include "mudi_leds.h"
 
-#if MUDI_USE_DAC
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
+#include "mudi_transport.h"
+#endif
+
+#if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
+#include "mudi_leds.h"
+#endif
+
+#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
+#include "mudi_keyboard.h"
+#endif
+
+#if defined(MUDI_USE_DAC) && MUDI_USE_DAC == TRUE
 #include "mudi_dac.h"
 #endif
 
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 #include "mudi_midi_serial.h"
+#endif
+
+#if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
 #include "mudi_usb.h"
 #include "hal_midi_usb.h"
+#endif
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

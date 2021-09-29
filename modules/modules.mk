@@ -34,6 +34,9 @@ ifeq ($(USE_SMART_BUILD),yes)
 		MUDISRC += $(MUDILIB)/modules/src/hal_midi_usb.c
 		MUDISRC += $(MUDILIB)/modules/src/mudi_usb.c
 	endif
+	ifneq ($(findstring MUDI_USE_KEYBOARD TRUE,$(MUDICONF)),)
+		MUDISRC += $(MUDILIB)/modules/src/mudi_keyboard.c
+	endif
 	
 	
 	
@@ -47,6 +50,7 @@ else
 			  	$(MUDILIB)/modules/src/mudi_usb.c \
 			  	$(MUDILIB)/modules/src/hal_midi_usb.c \
 			  	$(MUDILIB)/modules/src/mudi_midi_serial.c \
+			  	$(MUDILIB)/modules/src/mudi_keyboard.c \
 			  	$(MUDILIB)/modules/src/mudi_dac.c
 endif
 
