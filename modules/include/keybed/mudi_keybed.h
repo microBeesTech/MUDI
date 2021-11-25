@@ -8,7 +8,7 @@
 #ifndef MODULES_KEYBOARD_KEYBOARD_H_
 #define MODULES_KEYBOARD_KEYBOARD_H_
 
-#define	MUDI_KEYBOARD_KEYS_NUM	32
+#define	MUDI_KEYBOARD_KEYS_NUM	61
 #define	MUDI_KEYBOARD_POLIPHONY	8
 
 #define KEY_IDLE_STATE              0U
@@ -23,6 +23,10 @@
 
 //VELOCITY CURVE
 #define VELOCITY_ON_NOTE_OFF_VALUE  0x00
+
+#define VELOCITY_CURVE_LINEAR		0U
+#define VELOCITY_CURVE_LOG			1U
+#define VELOCITY_CURVE_ANTILOG		2U
 
 typedef struct {
   /** indicates the BRK, MK or BRK after MK state of each keyboard key **/
@@ -62,7 +66,7 @@ typedef struct {
   uint8_t last_note;
 } mudi_keys_t;
 
-void mudi_keyboard_init(void);
-void mudi_keyboard_start(void);
+void mudi_keybed_init(void);
+void mudi_keybed_start(void);
 
 #endif /* MODULES_KEYBOARD_KEYBOARD_H_ */

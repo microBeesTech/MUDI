@@ -8,6 +8,9 @@
 #include "mudi.h"
 
 extern mudi_config_t mudi_config;
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+extern mudi_keys_t mudi_keys;
+#endif
 
 static mudi_message_t buffers[MUDI_MAILBOX_NUM_BUFFERS];
 
@@ -30,6 +33,8 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 		msg_t msg = chMBFetchTimeout(&filled_buffers, (msg_t *) &mm, chTimeMS2I(10));
 
 		if (msg == MSG_OK) {
+			mudi_message_t dbgm;
+
 			switch (mm->messageCode) {
 			case (MUDI_MSG_CODE_START_BEAT_EVENT): {
 				(*cb_ptr)(mm);
@@ -51,7 +56,9 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_TRIG_IN_CLOCK_EVENT): {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 				mudi_transport_parse_timing_message(mm->sender);
+#endif
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT): {
@@ -89,6 +96,40 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
+				if (mudi_config.debug.active) {
+					dbgm.msg_data[0] = 0x70;
+					dbgm.msg_len = 1;
+
+					for (uint8_t i = 0; i < mm->msg_len; i++) {
+						dbgm.msg_data[i + 1] = mm->msg_data[i];
+						dbgm.msg_len++;
+					}
+
+					uint8_t msg[100];
+					memcpy(&msg[0], &dbgm.msg_data[0], dbgm.msg_len);
+					uint8_t msg_len_7encoded = mudi_utils_data_to_sysex(msg, &dbgm.msg_data[0], dbgm.msg_len);
+					dbgm.msg_len = msg_len_7encoded;
+
+					mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);
+				}
+				(*cb_ptr)(mm);
+				break;
+			}
+			case (MUDI_MSG_CODE_KEYBOARD_NOTE_ON_EVENT): {
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+				//Velocity calculation based on velocity curve setting
+				uint8_t veloc = mudi_utils_US2VelocityByte(chTimeI2US(mudi_keys.key_velocity[mm->msg_data[1]]));
+				mm->msg_data[1] = veloc;
+
+				//Note Transposition
+				mm->msg_data[0] = mm->msg_data[0] + mudi_config.keybed_config.note_transposition;
+				(*cb_ptr)(mm);
+#endif
+				break;
+			}
+			case (MUDI_MSG_CODE_KEYBOARD_NOTE_OFF_EVENT): {
+				//Note Transposition
+				mm->msg_data[0] = mm->msg_data[0] + mudi_config.keybed_config.note_transposition;
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -118,15 +159,27 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config) {
 #endif
 
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
+#if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
+	mudi_leds_ws2812b_init();
+#endif
+#if defined(MUDI_LEDS_USE_I2C) && MUDI_LEDS_USE_I2C == TRUE
+	mudi_leds_i2c_init();
+#endif
+#if defined(MUDI_LEDS_USE_SHIFT) && MUDI_LEDS_USE_SHIFT == TRUE
 	mudi_leds_init(config->leds_config.leds_line_CS, config->leds_config.leds_line_SDO, config->leds_config.leds_line_SCLK, config->leds_config.leds_line_OE, config->leds_config.leds_polarity);
+#endif
 #endif
 
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 	mudi_midi_serial_init(config->midi_serial_config.serialDriver);
 #endif
 
-#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
-	mudi_keyboard_init();
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+	mudi_keybed_init();
+#endif
+
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	mudi_lcd_hd44780_lcdInit();
 #endif
 }
 
@@ -168,7 +221,15 @@ void mudi_engine_start() {
 #endif
 
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
+#if defined(MUDI_LEDS_USE_SHIFT) && MUDI_LEDS_USE_SHIFT == TRUE
 	mudi_leds_start();
+#endif
+#if defined(MUDI_LEDS_USE_I2C) && MUDI_LEDS_USE_I2C == TRUE
+	mudi_leds_i2c_start();
+#endif
+#if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
+	mudi_leds_ws2812b_start();
+#endif
 #endif
 
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
@@ -179,7 +240,11 @@ void mudi_engine_start() {
 	mudi_midi_serial_start();
 #endif
 
-#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
-	mudi_keyboard_start();
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+	mudi_keybed_start();
+#endif
+
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	mudi_lcd_hd44780_lcdStart(&LCDD1, mudi_config.lcd_config.lcdConfig);
 #endif
 }

@@ -7,6 +7,8 @@
 
 #include "mudi.h"
 
+extern mudi_config_t mudi_config;
+
 uint8_t mudi_utils_get_midi_message_length(uint8_t status) {
 	switch ((status & 0xF0)) {
 	case (0xC0):
@@ -118,4 +120,66 @@ systime_t mudi_utils_get_time_delta(systime_t start, systime_t end) {
 	} else {
 		return ((0xFFFFFFFF - start) + start);
 	}
+}
+
+uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm) {
+	uint8_t velocity = 0;
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+	if (us_tm < KEY_STROKE_MIN_TIME_US) {
+		velocity = MAX_VELOCITY_VALUE;
+	} else if (us_tm > KEY_STROKE_MAX_TIME_US) {
+		velocity = MIN_VELOCITY_VALUE;
+	} else {
+		//From 2,5 and 400 ms
+		uint16_t x = us_tm / 1000;
+
+		//LINEAR (0-4), LOG(5-9), ANTILOG(10-14)
+		uint16_t xpoints[15] = { 0, 25, 100, 130, 400, 0, 34, 115, 150, 400, 0,
+				14, 48, 75, 400 };
+		uint16_t ypoints[15] = { 127, 40, 12, 10, 0, 127, 42, 16, 10, 0, 127,
+				32, 18, 10, 0 };
+
+		uint16_t x1, x2, y1, y2;
+		uint8_t offset = 0;
+
+		switch (mudi_config.keybed_config.velocity_curve) {
+		case (VELOCITY_CURVE_LOG):
+			offset = 5;
+			break;
+		case (VELOCITY_CURVE_ANTILOG):
+			offset = 10;
+			break;
+		default:
+			// (VELOCITY_CURVE_LINEAR)
+			offset = 0;
+			break;
+		}
+
+		if (x <= xpoints[offset + 1]) {
+			x1 = xpoints[offset];
+			x2 = xpoints[offset + 1];
+			y1 = ypoints[offset];
+			y2 = ypoints[offset + 1];
+		} else if (x <= xpoints[offset + 2]) {
+			x1 = xpoints[offset + 1];
+			x2 = xpoints[offset + 2];
+			y1 = ypoints[offset + 1];
+			y2 = ypoints[offset + 2];
+		} else if (x <= xpoints[offset + 3]) {
+			x1 = xpoints[offset + 2];
+			x2 = xpoints[offset + 3];
+			y1 = ypoints[offset + 2];
+			y2 = ypoints[offset + 3];
+		} else {
+			x1 = xpoints[offset + 3];
+			x2 = xpoints[offset + 4];
+			y1 = ypoints[offset + 3];
+			y2 = ypoints[offset + 4];
+		}
+
+		velocity = ((((float) (x - x1)) / ((float) (x2 - x1)))
+				* ((float) (y2 - y1))) + y1;
+	}
+#endif
+	return velocity;
 }

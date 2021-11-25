@@ -75,7 +75,7 @@ void mudi_leds_init(ioline_t line_CS, ioline_t line_SDO, ioline_t line_SCLK, iol
 
 	mudi_config.leds_config.leds_num = MAX_LEDS_NUM;
 
-	mudi_config.leds_config.leds_luminosity = 127;
+	mudi_config.leds_config.leds_brightness = 127;
 
 	chVTObjectInit(&led_vt);
 }
@@ -168,10 +168,10 @@ void _Latch(void) {
 	palClearLine(mudi_config.leds_config.leds_line_CS); /* set latch to low */
 }
 
-void mudi_leds_set_luminosity(uint8_t lum){
+void mudi_leds_set_brightness(uint8_t lum){
 	if(lum > 127) lum = 127;
 
-	mudi_config.leds_config.leds_luminosity = lum;
+	mudi_config.leds_config.leds_brightness = lum;
 
 	lum = lum / 10;
 	leds_dimmer_period = 12 - lum;

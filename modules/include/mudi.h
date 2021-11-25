@@ -29,25 +29,43 @@
 #include "mudi_transport.h"
 #endif
 
-#if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
-#include "mudi_leds.h"
+#if defined(MUDI_USE_STORAGE) && MUDI_USE_STORAGE == TRUE
+#if defined(MUDI_STORAGE_USE_24C256) && MUDI_STORAGE_USE_24C256 == TRUE
+#include "storage/mudi_eeprom_i2c_24C256.h"
+#endif
 #endif
 
-#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
-#include "mudi_keyboard.h"
+#if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
+#if defined(MUDI_LEDS_USE_SHIFT) && MUDI_LEDS_USE_SHIFT == TRUE
+#include "leds/mudi_leds_shift.h"
+#endif
+#if defined(MUDI_LEDS_USE_I2C) && MUDI_LEDS_USE_I2C == TRUE
+#include "leds/mudi_leds_i2c.h"
+#endif
+#if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
+#include "leds/mudi_leds_ws2812b.h"
+#endif
+#endif
+
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+#include "keybed/mudi_keybed.h"
 #endif
 
 #if defined(MUDI_USE_DAC) && MUDI_USE_DAC == TRUE
-#include "mudi_dac.h"
+#include "dac/mudi_dac.h"
 #endif
 
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-#include "mudi_midi_serial.h"
+#include "midi/mudi_midi_serial.h"
 #endif
 
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
-#include "mudi_usb.h"
-#include "hal_midi_usb.h"
+#include "usb/mudi_usb.h"
+#include "midi/hal_midi_usb.h"
+#endif
+
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+#include "lcd/mudi_lcd_hd44780.h"
 #endif
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

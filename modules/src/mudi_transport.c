@@ -20,11 +20,11 @@ uint8_t send_trig_message = 0;
 
 systime_t sync_out_trig_time;
 
+#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 static void transport_engine_timer_cb(GPTDriver *gptp) {
 	(void) gptp;
 
 	chSysLockFromISR();
-
 	/**
 	 * If STOP was requested, we do it only when tick index is 0 to ensure
 	 * all the modules playing (e.g. arpeggiator, sequencer) complete the beat stuffs (e.g. send NOTE OFF)
@@ -131,8 +131,7 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 			} //ignore
 		} //paused
 
-		//************************* PLL CALCULATION ***************************
-		/**
+		/************************* PLL CALCULATION ***************************
 		 * PLL Calculation. We evaluate the difference between 'transport_play.ref_ticks' that
 		 * represents the reference count (counted every sync in message) and 'transport_play.metronome_ticks'
 		 * that represents the actual count (ignoring SCALE and RATCHETs).
@@ -172,7 +171,6 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 			mudi_engine_send_message(&msg, 1);
 		}
 	}
-
 	chSysUnlockFromISR();
 }
 
@@ -484,4 +482,4 @@ void mudi_transport_configure_timer() {
 
 	gptChangeInterval(mudi_config.transport_config.gptDriver, transport_play.scaled_bpm_interval);
 }
-
+#endif

@@ -64,7 +64,7 @@
  * @brief   Vendor ID Usb Midi Descriptor
  */
 #ifndef HAL_MIDI_USB_VENDOR_ID
-#define HAL_MIDI_USB_VENDOR_ID  0x1397
+#define HAL_MIDI_USB_VENDOR_ID  0x1394
 #endif
 
 /**

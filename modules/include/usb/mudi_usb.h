@@ -8,7 +8,7 @@
 #ifndef MUDI_MODULES_INCLUDE_MUDI_USB_H_
 #define MUDI_MODULES_INCLUDE_MUDI_USB_H_
 
-#include "hal_midi_usb.h"
+#include "../midi/hal_midi_usb.h"
 
 typedef struct {
 	MidiUSBDriver* midiusbdriver;

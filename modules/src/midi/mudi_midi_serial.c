@@ -181,8 +181,8 @@ void mudi_midi_serial_send_sysex(mudi_message_t* swm) {
 	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_MANUF1);
 	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_MANUF2);
 	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_MANUF3);
-	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_DEVICE);
-	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_MODEL);
+	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_DEVID);
+	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_DEVMODEL);
 
 	for (uint8_t i = 0; i < swm->msg_len; i++) {
 		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[i]);

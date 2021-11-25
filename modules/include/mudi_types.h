@@ -9,7 +9,9 @@
 #define MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 
 typedef struct {
+#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	GPTDriver * gptDriver;
+#endif
 	uint8_t sync_source;
 	uint8_t sync_in_ppq;
 	uint8_t sync_out_ppq;
@@ -30,9 +32,15 @@ typedef struct {
 	ioline_t leds_line_SCLK;
 	ioline_t leds_line_OE;
 	uint8_t leds_polarity;
-	uint8_t leds_luminosity;
+	uint8_t leds_brightness;
 	uint8_t leds_num;
 	sysinterval_t led_time;
+	uint8_t leds_ws2812b_num;
+	PWMDriver * leds_pwmDriver;
+	uint8_t leds_pwmDriver_channel;
+	uint8_t leds_pwmDriver_dma_req_source;
+	I2CDriver * leds_i2cDriver;
+	uint8_t leds_i2c_addr;
 } mudi_leds_config_t;
 
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
@@ -41,20 +49,44 @@ typedef struct {
 } mudi_midi_serial_config_t;
 #endif
 
-#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 typedef struct {
+#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	GPTDriver * gptDriver;
+#endif
 	ioline_t in_lines[8];
 	ioline_t out_lines[11];
+	ioline_t keyscan_data_line;
+	ioline_t keyscan_clk_line;
 	uint8_t num_in_lines;
 	uint8_t num_out_lines;
-} mudi_keyboard_config_t;
+	uint8_t velocity_curve;
+	uint8_t note_transposition;
+} mudi_keybed_config_t;
+#endif
+
+#if defined(MUDI_USE_STORAGE) && MUDI_USE_STORAGE == TRUE
+typedef struct {
+#if defined(MUDI_STORAGE_USE_24C256) && MUDI_STORAGE_USE_24C256 == TRUE
+	uint8_t i2cAddress;
+	I2CDriver * storage_i2cDriver;
+#endif
+} mudi_storage_config_t;
+#endif
+
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+#include "lcd/mudi_lcd_hd44780.h"
+
+typedef struct {
+	LCDConfig * lcdConfig;
+} mudi_lcd_config_t;
 #endif
 
 typedef struct {
 	uint16_t mailboxes_reset_cnt;
 	uint16_t mailboxes_full_cnt;
 	size_t mailboxes_free_cnt;
+	uint8_t active;
 } mudi_debug_t;
 
 typedef struct {
@@ -66,8 +98,14 @@ typedef struct {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 	mudi_midi_serial_config_t midi_serial_config;
 #endif
-#if defined(MUDI_USE_KEYBOARD) && MUDI_USE_KEYBOARD == TRUE
-	mudi_keyboard_config_t keyboard_config;
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+	mudi_keybed_config_t keybed_config;
+#endif
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	mudi_lcd_config_t lcd_config;
+#endif
+#if defined(MUDI_USE_STORAGE) && MUDI_USE_STORAGE == TRUE
+	mudi_storage_config_t storage_config;
 #endif
 } mudi_config_t;
 

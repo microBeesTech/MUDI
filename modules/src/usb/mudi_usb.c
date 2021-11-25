@@ -40,7 +40,7 @@ void mudi_midi_usb_init(MidiUSBDriver *mdu, USBConfig* uc, MidiUSBConfig* muconf
 }
 
 void mudi_midi_usb_start() {
-	muc.midiusbdriver->deviceID = USB_DEVICE_ID;
+	muc.midiusbdriver->deviceID = SYSEXCL_DEVID;
 
 	mduStart(muc.midiusbdriver, muc.midiusbcfg);
 	usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
@@ -126,7 +126,7 @@ void mudi_midi_usb_send_sysexclusive(uint8_t port, uint8_t * sysdata, size_t len
 	tx[0] = port | 0x04;
 	tx[1] = SYSEXCL_MANUF3;
 	tx[2] = muc.midiusbdriver->deviceID;
-	tx[3] = SYSEXCL_MODEL;
+	tx[3] = SYSEXCL_DEVMODEL;
 	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
 
 	while (len > 2) {

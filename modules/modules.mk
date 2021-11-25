@@ -1,57 +1,61 @@
 # List of all the ChibiOS/HAL files, there is no need to remove the files
 # from this list, you can disable parts of the HAL by editing halconf.h.
-ifeq ($(USE_SMART_BUILD),yes)
 
-	# Configuration files directory
-	ifeq ($(MUDICONFDIR),)
-	  ifeq ($(CONFDIR),)
-	    MUDICONFDIR = .
-	  else
-	    MUDICONFDIR := $(CONFDIR)
-	  endif
+# Configuration files directory
+ifeq ($(MUDICONFDIR),)
+  ifeq ($(CONFDIR),)
+    MUDICONFDIR = .
+  else
+    MUDICONFDIR := $(CONFDIR)
+  endif
+endif
+
+MUDICONF := $(strip $(shell cat $(MUDICONFDIR)/mudiconf.h | egrep -e "\#define"))
+
+MUDISRC := 	$(MUDILIB)/modules/src/mudi_engine.c \
+			$(MUDILIB)/modules/src/mudi_utils.c \
+			$(MUDILIB)/modules/src/mudi_api.c \
+			$(MUDILIB)/modules/src/mudi_test.c
+
+ifneq ($(findstring MUDI_USE_TRANSPORT TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/mudi_transport.c
+endif
+ifneq ($(findstring MUDI_USE_LEDS TRUE,$(MUDICONF)),)
+	ifneq ($(findstring MUDI_LEDS_USE_SHIFT TRUE,$(MUDICONF)),)
+		MUDISRC += $(MUDILIB)/modules/src/leds/mudi_leds_shift.c
 	endif
-	
-	MUDICONF := $(strip $(shell cat $(MUDICONFDIR)/mudiconf.h | egrep -e "\#define"))
-	
-	MUDISRC := 	$(MUDILIB)/modules/src/mudi_engine.c \
-				$(MUDILIB)/modules/src/mudi_utils.c \
-				$(MUDILIB)/modules/src/mudi_api.c \
-				$(MUDILIB)/modules/src/mudi_test.c
-	
-	ifneq ($(findstring MUDI_USE_TRANSPORT TRUE,$(MUDICONF)),)
-		MUDISRC += $(MUDILIB)/modules/src/mudi_transport.c
+	ifneq ($(findstring MUDI_LEDS_USE_WS2812B TRUE,$(MUDICONF)),)
+		MUDISRC += $(MUDILIB)/modules/src/leds/mudi_leds_ws2812b.c
 	endif
-	ifneq ($(findstring MUDI_USE_LEDS TRUE,$(MUDICONF)),)
-		MUDISRC += $(MUDILIB)/modules/src/mudi_leds.c
+	ifneq ($(findstring MUDI_LEDS_USE_I2C TRUE,$(MUDICONF)),)
+		MUDISRC += $(MUDILIB)/modules/src/leds/mudi_leds_i2c.c
 	endif
-	ifneq ($(findstring MUDI_USE_DAC TRUE,$(MUDICONF)),)
-		MUDISRC += $(MUDILIB)/modules/src/mudi_dac.c
+endif
+ifneq ($(findstring MUDI_USE_DAC TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/dac/mudi_dac.c
+endif
+ifneq ($(findstring MUDI_USE_MIDI_SERIAL TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/midi/mudi_midi_serial.c
+endif
+ifneq ($(findstring MUDI_USE_MIDI_USB TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/usb/hal_midi_usb.c
+	MUDISRC += $(MUDILIB)/modules/src/midi/mudi_usb.c
+endif
+ifneq ($(findstring MUDI_USE_KEYBED TRUE,$(MUDICONF)),)
+	ifneq ($(findstring MUDI_KEYBED_USE_V1 TRUE,$(MUDICONF)),)
+		MUDISRC += $(MUDILIB)/modules/src/keybed/mudi_keybed_v1.c
 	endif
-	ifneq ($(findstring MUDI_USE_MIDI_SERIAL TRUE,$(MUDICONF)),)
-		MUDISRC += $(MUDILIB)/modules/src/mudi_midi_serial.c
+	ifneq ($(findstring MUDI_KEYBED_USE_V2 TRUE,$(MUDICONF)),)
+		MUDISRC += $(MUDILIB)/modules/src/keybed/mudi_keybed_v2.c
 	endif
-	ifneq ($(findstring MUDI_USE_MIDI_USB TRUE,$(MUDICONF)),)
-		MUDISRC += $(MUDILIB)/modules/src/hal_midi_usb.c
-		MUDISRC += $(MUDILIB)/modules/src/mudi_usb.c
+endif
+ifneq ($(findstring MUDI_USE_LCD TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/lcd/mudi_lcd_hd44780.c
+endif
+ifneq ($(findstring MUDI_USE_STORAGE TRUE,$(MUDICONF)),)
+	ifneq ($(findstring MUDI_STORAGE_USE_24C256 TRUE,$(MUDICONF)),)
+		MUDISRC += $(MUDILIB)/modules/src/storage/mudi_eeprom_i2c_24C256.c
 	endif
-	ifneq ($(findstring MUDI_USE_KEYBOARD TRUE,$(MUDICONF)),)
-		MUDISRC += $(MUDILIB)/modules/src/mudi_keyboard.c
-	endif
-	
-	
-	
-else
-	MUDISRC = 	$(MUDILIB)/modules/src/mudi_engine.c \
-	          	$(MUDILIB)/modules/src/mudi_utils.c \
-				$(MUDILIB)/modules/src/mudi_api.c \
-	          	$(MUDILIB)/modules/src/mudi_test.c \
-	          	$(MUDILIB)/modules/src/mudi_transport.c \
-			  	$(MUDILIB)/modules/src/mudi_leds.c \
-			  	$(MUDILIB)/modules/src/mudi_usb.c \
-			  	$(MUDILIB)/modules/src/hal_midi_usb.c \
-			  	$(MUDILIB)/modules/src/mudi_midi_serial.c \
-			  	$(MUDILIB)/modules/src/mudi_keyboard.c \
-			  	$(MUDILIB)/modules/src/mudi_dac.c
 endif
 
 # Required include directories

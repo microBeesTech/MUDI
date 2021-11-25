@@ -60,8 +60,10 @@ typedef struct {
 	uint8_t stopRequest;
 	uint8_t playArmed;
 	uint8_t synchronized;
+#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	gptcnt_t main_bpm_interval;
 	gptcnt_t scaled_bpm_interval;
+#endif
 } transport_play_t;
 
 void mudi_transport_init(void);
