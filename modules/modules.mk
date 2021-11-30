@@ -57,6 +57,9 @@ ifneq ($(findstring MUDI_USE_STORAGE TRUE,$(MUDICONF)),)
 		MUDISRC += $(MUDILIB)/modules/src/storage/mudi_eeprom_i2c_24C256.c
 	endif
 endif
+ifneq ($(findstring MUDI_USE_CV TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/cv/mudi_cv.c
+endif
 
 # Required include directories
 MUDIINC = $(MUDILIB)/modules/include

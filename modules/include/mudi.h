@@ -68,4 +68,8 @@
 #include "lcd/mudi_lcd_hd44780.h"
 #endif
 
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
+#include "cv/mudi_cv.h"
+#endif
+
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

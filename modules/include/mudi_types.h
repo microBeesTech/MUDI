@@ -8,6 +8,39 @@
 #ifndef MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 #define MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
+typedef struct {
+	PWMDriver * pwmDriver;
+	uint8_t pitch_ch1;
+	uint8_t pitch_ch2;
+	uint8_t mod_ch;
+
+	uint8_t mod_cv_max_voltage;
+
+	uint8_t pitch_note_priority;
+	uint8_t pitch_cv_output;
+	uint8_t zerov_midi_note;
+	uint8_t onev_midi_note;
+
+	uint8_t gate_cv_output;
+
+	uint8_t pitch_bend_range;
+
+	ioline_t gate_0V_line;
+	ioline_t gate_5V_line;
+	ioline_t gate_12V_line;
+
+	float pb_variation;
+	uint8_t modValue;
+
+	uint16_t highest_note;
+	uint16_t lowest_note;
+	uint16_t last_note;
+	uint16_t active_notes_count;
+
+} mudi_cv_config_t;
+#endif
+
 typedef struct {
 #if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	GPTDriver * gptDriver;
@@ -106,6 +139,9 @@ typedef struct {
 #endif
 #if defined(MUDI_USE_STORAGE) && MUDI_USE_STORAGE == TRUE
 	mudi_storage_config_t storage_config;
+#endif
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
+	mudi_cv_config_t cv_config;
 #endif
 } mudi_config_t;
 

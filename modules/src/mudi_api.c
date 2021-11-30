@@ -7,6 +7,8 @@
 
 #include "mudi.h"
 
+extern mudi_config_t mudi_config;
+
 void (*api_cb_ptr)(uint8_t*, size_t);
 
 void mudi_api_init(void (*ptr)(uint8_t*, size_t)) {
