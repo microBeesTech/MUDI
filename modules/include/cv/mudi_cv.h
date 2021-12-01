@@ -36,9 +36,9 @@
 #define GATE_CV_OUTPUT_V_TRIGGER_5V         1U
 #define GATE_CV_OUTPUT_V_TRIGGER_12V        2U
 
-void mudi_cv_pal_init(void);
+void mudi_cv_init(void);
 void mudi_cv_start(void);
-void mudi_cv_send(midi_message_t*);
+void mudi_cv_send(void);
 void mudi_cv_set_mod(uint8_t value);
 
 #endif /* MUDI_MODULES_INCLUDE_CV_MUDI_CV_H_ */

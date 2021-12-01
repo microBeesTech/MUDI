@@ -41,7 +41,7 @@ extern mudi_config_t mudi_config;
  * The MOD output has eight options ranging from 0-12 volts
  */
 
-void mudi_cv_pal_init() {
+void mudi_cv_init() {
 	//podu = PITCH_OCTAVE_DUTY_UNIT;
 }
 
@@ -57,63 +57,63 @@ void mudi_cv_set_mod(uint8_t value) {
 	mudi_config.cv_config.modValue = value;
 }
 
-void mudi_cv_send(midi_message_t* msg) {
+void mudi_cv_send() {
 	pwmcnt_t cv1_duty, cv2_duty;
 	int16_t ref_note, relative_note;
 
-	switch (mudi_config.cv_config.pitch_note_priority) {
-	case (NOTE_PRIORITY_HIGH): {
-		ref_note = mudi_config.cv_config.highest_note;
-		break;
-	}
-	case (NOTE_PRIORITY_LOW): {
-		ref_note = mudi_config.cv_config.lowest_note;
-		break;
-	}
-	case (NOTE_PRIORITY_LAST): {
-		ref_note = mudi_config.cv_config.last_note;
-		break;
-	}
-	}
-
-	relative_note = (ref_note - mudi_config.cv_config.zerov_midi_note) - 0; //-4
-	uint8_t u = (relative_note) % 12;
-
-	float output_voltage_mv;
-
-	switch (mudi_config.cv_config.pitch_cv_output) {
-	case (PITCH_CV_OUTPUT_HERTS_PER_VOLT): {
-		u = (relative_note) % 12;
-		relative_note = (ref_note - mudi_config.cv_config.onev_midi_note);
-
-		output_voltage_mv = PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note)); //volts per octave value
-
-		//Vhz = 2^(Voct - 1)
-		output_voltage_mv = powf(2, ((output_voltage_mv / 1000) - 1));
-		cv1_duty = (pwmcnt_t) (output_voltage_mv * 1000);
-		cv2_duty = (pwmcnt_t) (0);
-
-		break;
-	}
-	case (PITCH_CV_OUTPUT_VOLTS_PER_OCTAVE): {
-		if (relative_note >= 0) {
-			cv1_duty = (pwmcnt_t) (PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note) + mudi_config.cv_config.pb_variation));
-			cv2_duty = (pwmcnt_t) (PITCH_NOTE_DUTY_UNIT * (((float) u) + mudi_config.cv_config.pb_variation));
-		} else {
-			cv1_duty = 0;
-			cv2_duty = 0;
-		}
-		break;
-	}
-	}
-
 	if (mudi_config.cv_config.active_notes_count > 0) {
+		switch (mudi_config.cv_config.pitch_note_priority) {
+		case (NOTE_PRIORITY_HIGH): {
+			ref_note = mudi_config.cv_config.highest_note;
+			break;
+		}
+		case (NOTE_PRIORITY_LOW): {
+			ref_note = mudi_config.cv_config.lowest_note;
+			break;
+		}
+		case (NOTE_PRIORITY_LAST): {
+			ref_note = mudi_config.cv_config.last_note;
+			break;
+		}
+		}
+
+		relative_note = (ref_note - mudi_config.cv_config.zerov_midi_note) - 0; //-4
+		uint8_t u = (relative_note) % 12;
+
+		float output_voltage_mv;
+
+		switch (mudi_config.cv_config.pitch_cv_output) {
+		case (PITCH_CV_OUTPUT_HERTS_PER_VOLT): {
+			u = (relative_note) % 12;
+			relative_note = (ref_note - mudi_config.cv_config.onev_midi_note);
+
+			output_voltage_mv = PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note)); //volts per octave value
+
+			//Vhz = 2^(Voct - 1)
+			output_voltage_mv = powf(2, ((output_voltage_mv / 1000) - 1));
+			cv1_duty = (pwmcnt_t) (output_voltage_mv * 1000);
+			cv2_duty = (pwmcnt_t) (0);
+
+			break;
+		}
+		case (PITCH_CV_OUTPUT_VOLTS_PER_OCTAVE): {
+			if (relative_note >= 0) {
+				cv1_duty = (pwmcnt_t) (PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note) + mudi_config.cv_config.pb_variation));
+				cv2_duty = (pwmcnt_t) (PITCH_NOTE_DUTY_UNIT * (((float) u) + mudi_config.cv_config.pb_variation));
+			} else {
+				cv1_duty = 0;
+				cv2_duty = 0;
+			}
+			break;
+		}
+		}
+
 		if (cv2_duty <= 10000) {
-			pwmEnableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch1, PWM_PERCENTAGE_TO_WIDTH(&PWMD3, cv2_duty));
+			pwmEnableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch1, PWM_PERCENTAGE_TO_WIDTH(mudi_config.cv_config.pwmDriver, cv2_duty));
 		}
 
 		if (cv1_duty <= 10000) {
-			pwmEnableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch2, PWM_PERCENTAGE_TO_WIDTH(&PWMD3, cv1_duty));
+			pwmEnableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch2, PWM_PERCENTAGE_TO_WIDTH(mudi_config.cv_config.pwmDriver, cv1_duty));
 		}
 	}
 

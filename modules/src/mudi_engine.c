@@ -181,6 +181,10 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config) {
 #if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
 	mudi_lcd_hd44780_lcdInit();
 #endif
+
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
+	mudi_cv_init();
+#endif
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -246,5 +250,9 @@ void mudi_engine_start() {
 
 #if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
 	mudi_lcd_hd44780_lcdStart(&LCDD1, mudi_config.lcd_config.lcdConfig);
+#endif
+
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
+	mudi_cv_start();
 #endif
 }
