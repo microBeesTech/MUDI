@@ -15,7 +15,6 @@ extern mudi_config_t mudi_config;
 //#define WS2812_DMA_STREAM 		STM32_DMA_STREAM_ID_ANY
 //#define WS2812_PWM_FREQUENCY    (STM32_TIMCLK1)                 	/**< Clock frequency of PWM */
 //#define WS2812_PWM_PERIOD       (WS2812_PWM_FREQUENCY/1000000)   	/**< Clock period in ticks. 1 / 1MHz = 1 uS (as per datasheet) */
-
 #define WS2812_RESET_BIT_N      (90)
 #define WS2812_COLOR_BIT_N      (WS2812_LED_N * 24)            				/**< Number of data bits */
 #define WS2812_BIT_N            (WS2812_COLOR_BIT_N + WS2812_RESET_BIT_N)   /**< Total number of bits in a frame */
@@ -50,16 +49,9 @@ void mudi_leds_ws2812b_init(void) {
 #endif
 	dmaStreamSetPeripheral(dma, &(PWMD4.tim->CCR[WS2812_TIM_CH_NUM]));
 	dmaStreamSetMemory0(dma, mudi_leds_ws2812_frame_buffer);
-	dmaStreamSetTransactionSize(dma, WS2812_BIT_N);//WS2812_BIT_N
+	dmaStreamSetTransactionSize(dma, WS2812_BIT_N);                    		//WS2812_BIT_N
 
-	dmaStreamSetMode(dma,
-		STM32_DMA_CR_DIR_M2P |
-		STM32_DMA_CR_PSIZE_WORD |
-		STM32_DMA_CR_MSIZE_WORD |
-		STM32_DMA_CR_MINC |
-		STM32_DMA_CR_PL(3) |
-		STM32_DMA_CR_CIRC
-	);
+	dmaStreamSetMode(dma, STM32_DMA_CR_DIR_M2P | STM32_DMA_CR_PSIZE_WORD | STM32_DMA_CR_MSIZE_WORD | STM32_DMA_CR_MINC | STM32_DMA_CR_PL(3) | STM32_DMA_CR_CIRC);
 }
 
 void mudi_leds_ws2812b_start(void) {
@@ -70,17 +62,30 @@ void mudi_leds_ws2812b_start(void) {
 	dmaStreamEnable(dma);
 }
 
-mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_number, uint8_t r, uint8_t g, uint8_t b) {
+mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_number, uint8_t r, uint8_t g, uint8_t b, uint8_t brightness) {
 	// Check for valid LED
 	if (led_number >= WS2812_LED_N)
 		return WS2812_LED_INVALID;
 
-	for (uint8_t bit = 0; bit < 8; bit++) {
-		mudi_leds_ws2812_frame_buffer[WS2812_RED_BIT(led_number, bit)] = ((r >> bit) & 0x01) ? WS2812_DUTYCYCLE_1 : WS2812_DUTYCYCLE_0;
-		mudi_leds_ws2812_frame_buffer[WS2812_GREEN_BIT(led_number, bit)] = ((g >> bit) & 0x01) ? WS2812_DUTYCYCLE_1 : WS2812_DUTYCYCLE_0;
-		mudi_leds_ws2812_frame_buffer[WS2812_BLUE_BIT(led_number, bit)] = ((b >> bit) & 0x01) ? WS2812_DUTYCYCLE_1 : WS2812_DUTYCYCLE_0;
-	}
+	if (brightness > 45)
+		brightness = 45;
 
-	// Success
-	return WS2812_SUCCESS;
-}
+
+	float angle = 90 - brightness;
+	angle = angle * PI / 180;
+
+	r = r / tan(angle);
+	g = g / tan(angle);
+	b = b / tan(angle);
+
+	for (uint8_t bit = 0; bit < 8;
+			bit++
+			) {
+				mudi_leds_ws2812_frame_buffer[WS2812_RED_BIT(led_number, bit)] = ((r >> bit) & 0x01) ? WS2812_DUTYCYCLE_1 : WS2812_DUTYCYCLE_0;
+				mudi_leds_ws2812_frame_buffer[WS2812_GREEN_BIT(led_number, bit)] = ((g >> bit) & 0x01) ? WS2812_DUTYCYCLE_1 : WS2812_DUTYCYCLE_0;
+				mudi_leds_ws2812_frame_buffer[WS2812_BLUE_BIT(led_number, bit)] = ((b >> bit) & 0x01) ? WS2812_DUTYCYCLE_1 : WS2812_DUTYCYCLE_0;
+			}
+
+			// Success
+			return WS2812_SUCCESS;
+		}

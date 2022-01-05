@@ -184,6 +184,7 @@ static void hd44780InitByIstructions(LCDDriver *lcdp) {
 	palClearLine(lcdp->config->pinmap->E);
 	//palClearLine(lcdp->config->pinmap->RW);
 	palClearLine(lcdp->config->pinmap->RS);
+
 	palSetLine(lcdp->config->pinmap->D[LINE_DATA_LEN - 3]);
 	palSetLine(lcdp->config->pinmap->D[LINE_DATA_LEN - 4]);
 

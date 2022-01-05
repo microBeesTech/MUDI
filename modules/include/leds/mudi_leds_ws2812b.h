@@ -1,6 +1,8 @@
 #ifndef MODULES_LEDS_WS2812B_H_
 #define MODULES_LEDS_WS2812B_H_
 
+#define PI	3.14159265
+
 typedef enum {
     WS2812_SUCCESS      = 0x00,     /**< Operation completeed successfully */
     WS2812_LED_INVALID,             /**< Attempted to index an invalid LED (@ref WS2812_N_LEDS) */
@@ -10,6 +12,6 @@ typedef enum {
 
 void mudi_leds_ws2812b_init(void);
 void mudi_leds_ws2812b_start(void);
-mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_number, uint8_t r, uint8_t g, uint8_t b);
+mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_number, uint8_t r, uint8_t g, uint8_t b, uint8_t brightness);
 
 #endif /* MODULES_LEDS_WS2812B_H_ */
