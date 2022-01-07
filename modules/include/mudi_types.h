@@ -47,6 +47,7 @@ typedef struct {
 #endif
 	uint8_t sync_source;
 	uint8_t sync_in_ppq;
+	uint8_t sync_out_enabled;
 	uint8_t sync_out_ppq;
 	uint8_t sync_out_pulse_duration_ms;
 	float scale;
@@ -95,6 +96,8 @@ typedef struct {
 	uint8_t num_out_lines;
 	uint8_t velocity_curve;
 	uint8_t note_transposition;
+	uint8_t velocity_noteoff_value;
+	uint8_t keynum_offset;
 } mudi_keybed_config_t;
 #endif
 

@@ -7,8 +7,6 @@
 
 #include "mudi.h"
 
-extern mudi_config_t mudi_config;
-
 /* LCD REGISTERS */
 #define LCD_INSTRUCTION_R               PAL_LOW
 #define LCD_DATA_R                      PAL_HIGH
@@ -116,12 +114,12 @@ static void hd44780WriteRegister(LCDDriver *lcdp, uint8_t reg, uint8_t value) {
 
 	unsigned ii;
 
-	while (hd44780IsBusy(lcdp))
-		;
+	/*while (hd44780IsBusy(lcdp))
+		;*/
 
 	/* Configuring Data PINs as Output Push Pull. */
-	for (ii = 0; ii < LINE_DATA_LEN; ii++)
-		palSetLineMode(lcdp->config->pinmap->D[ii], PAL_MODE_OUTPUT_PUSHPULL | PAL_STM32_OSPEED_HIGHEST);
+	//for (ii = 0; ii < LINE_DATA_LEN; ii++)
+	//	palSetLineMode(lcdp->config->pinmap->D[ii], PAL_MODE_OUTPUT_PUSHPULL | PAL_STM32_OSPEED_HIGHEST);
 
 	//palClearLine(lcdp->config->pinmap->RW);//... always in write mode
 	palWriteLine(lcdp->config->pinmap->RS, reg);
@@ -176,10 +174,10 @@ static void hd44780InitByIstructions(LCDDriver *lcdp) {
 	unsigned ii;
 
 	osalThreadSleepMilliseconds(50);
-	for (ii = 0; ii < LINE_DATA_LEN; ii++) {
+	/*for (ii = 0; ii < LINE_DATA_LEN; ii++) {
 		palSetLineMode(lcdp->config->pinmap->D[ii], PAL_MODE_OUTPUT_PUSHPULL | PAL_STM32_OSPEED_HIGHEST);
 		palClearLine(lcdp->config->pinmap->D[ii]);
-	}
+	}*/
 
 	palClearLine(lcdp->config->pinmap->E);
 	//palClearLine(lcdp->config->pinmap->RW);

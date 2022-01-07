@@ -36,6 +36,8 @@
 #define GATE_CV_OUTPUT_V_TRIGGER_5V         1U
 #define GATE_CV_OUTPUT_V_TRIGGER_12V        2U
 
+extern mudi_config_t *config_ptr;
+
 void mudi_cv_init(void);
 void mudi_cv_start(void);
 void mudi_cv_send(void);

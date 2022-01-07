@@ -10,8 +10,8 @@
 static const SerialConfig midi_serial_port_config = { 31250, 0,
 		USART_CR2_STOP1_BITS, 0 };
 
-extern mudi_config_t mudi_config;
 midi_serial_play_t msp;
+extern mudi_config_t *config_ptr;
 
 void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 		uint8_t rsByte);
@@ -25,7 +25,7 @@ static THD_FUNCTION(serial_midi_thread, arg) {
 	uint8_t runningStatusByte = 0;
 
 	while (1) {
-		sdRead(mudi_config.midi_serial_config.serialDriver,
+		sdRead(config_ptr->midi_serial_config.serialDriver,
 				&msp.serial_message[0], 1);
 
 		if (msp.serial_message[0] > 127) {
@@ -45,12 +45,11 @@ static THD_FUNCTION(serial_midi_thread, arg) {
 	}
 }
 
-void mudi_midi_serial_init(SerialDriver* sd) {
-	mudi_config.midi_serial_config.serialDriver = sd;
+void mudi_midi_serial_init() {
 }
 
 void mudi_midi_serial_start() {
-	sdStart(mudi_config.midi_serial_config.serialDriver,
+	sdStart(config_ptr->midi_serial_config.serialDriver,
 			&midi_serial_port_config);
 
 	chThdCreateStatic(serial_midi_thread_wa, sizeof(serial_midi_thread_wa),
@@ -101,7 +100,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 		case (MIDI_SONG_POSITION): {
 			mudi_transport_stop(1);
 
-			sdRead(mudi_config.midi_serial_config.serialDriver,
+			sdRead(config_ptr->midi_serial_config.serialDriver,
 					&msp.serial_message[1], 2);
 
 			msg.msg_data[0] = msp.serial_message[0];
@@ -119,7 +118,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 	} else if ((msp.serial_message[0] >> 4) == 0x0C
 			|| (msp.serial_message[0] >> 4) == 0x0D) {
 		//is a Channel Voice or Channel Mode message
-		sdRead(mudi_config.midi_serial_config.serialDriver,
+		sdRead(config_ptr->midi_serial_config.serialDriver,
 				&msp.serial_message[1], 1);
 
 		mudi_message_t msg;
@@ -134,10 +133,10 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 	} else {
 		//NOTE ON, NOTE OFF etc...
 		if (!isMidiRunningStatus) {
-			sdRead(mudi_config.midi_serial_config.serialDriver,
+			sdRead(config_ptr->midi_serial_config.serialDriver,
 					&msp.serial_message[1], 2);
 		} else {
-			sdRead(mudi_config.midi_serial_config.serialDriver,
+			sdRead(config_ptr->midi_serial_config.serialDriver,
 					&msp.serial_message[2], 1);
 			msp.serial_message[1] = msp.serial_message[0];
 			msp.serial_message[0] = runningStatusByte;
@@ -162,39 +161,39 @@ void mudi_midi_serial_send(mudi_message_t* swm) {
 		//Is a SYSEX Message
 		break;
 	case (1):
-		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[0]);
+		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[0]);
 		break;
 	case (2):
-		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[0]);
-		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[1]);
+		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[0]);
+		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[1]);
 		break;
 	case (3):
-		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[0]);
-		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[1]);
-		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[2]);
+		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[0]);
+		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[1]);
+		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[2]);
 		break;
 	}
 }
 
 void mudi_midi_serial_send_sysex(mudi_message_t* swm) {
-	sdPut(mudi_config.midi_serial_config.serialDriver, 0xF0);
-	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_MANUF1);
-	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_MANUF2);
-	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_MANUF3);
-	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_DEVID);
-	sdPut(mudi_config.midi_serial_config.serialDriver, SYSEXCL_DEVMODEL);
+	sdPut(config_ptr->midi_serial_config.serialDriver, 0xF0);
+	sdPut(config_ptr->midi_serial_config.serialDriver, SYSEXCL_MANUF1);
+	sdPut(config_ptr->midi_serial_config.serialDriver, SYSEXCL_MANUF2);
+	sdPut(config_ptr->midi_serial_config.serialDriver, SYSEXCL_MANUF3);
+	sdPut(config_ptr->midi_serial_config.serialDriver, SYSEXCL_DEVID);
+	sdPut(config_ptr->midi_serial_config.serialDriver, SYSEXCL_DEVMODEL);
 
 	for (uint8_t i = 0; i < swm->msg_len; i++) {
-		sdPut(mudi_config.midi_serial_config.serialDriver, swm->msg_data[i]);
+		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[i]);
 	}
-	sdPut(mudi_config.midi_serial_config.serialDriver, 0xF7);
+	sdPut(config_ptr->midi_serial_config.serialDriver, 0xF7);
 }
 
 void mudi_midi_serial_send_mmc(uint8_t command) {
-	sdPut(mudi_config.midi_serial_config.serialDriver, 0xF0);
-	sdPut(mudi_config.midi_serial_config.serialDriver, 0x7F);
-	sdPut(mudi_config.midi_serial_config.serialDriver, 0x7F);
-	sdPut(mudi_config.midi_serial_config.serialDriver, 0x06);
-	sdPut(mudi_config.midi_serial_config.serialDriver, command);
-	sdPut(mudi_config.midi_serial_config.serialDriver, 0xF7);
+	sdPut(config_ptr->midi_serial_config.serialDriver, 0xF0);
+	sdPut(config_ptr->midi_serial_config.serialDriver, 0x7F);
+	sdPut(config_ptr->midi_serial_config.serialDriver, 0x7F);
+	sdPut(config_ptr->midi_serial_config.serialDriver, 0x06);
+	sdPut(config_ptr->midi_serial_config.serialDriver, command);
+	sdPut(config_ptr->midi_serial_config.serialDriver, 0xF7);
 }

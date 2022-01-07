@@ -23,4 +23,7 @@ uint8_t mudi_utils_sysex_to_data(uint8_t *sysex, uint8_t *data, uint8_t len);
 systime_t mudi_utils_get_time_delta(systime_t start, systime_t end);
 
 uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm);
+
+char * mudi_utils_number_to_char_array(int number);
+
 #endif /* MUDI_MODULES_INCLUDE_MUDI_UTILS_H_ */

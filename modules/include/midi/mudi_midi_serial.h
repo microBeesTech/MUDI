@@ -14,7 +14,7 @@ typedef struct {
 	size_t serial_message_len;
 } midi_serial_play_t;
 
-void mudi_midi_serial_init(SerialDriver* sd);
+void mudi_midi_serial_init(void);
 void mudi_midi_serial_start(void);
 void mudi_midi_serial_send(mudi_message_t *msg);
 void mudi_midi_serial_send_sysex(mudi_message_t *msg);

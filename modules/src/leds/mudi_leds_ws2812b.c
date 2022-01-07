@@ -7,8 +7,6 @@
 
 #include "mudi.h"
 
-extern mudi_config_t mudi_config;
-
 //#define WS2812_LED_N    32 // Number of LEDs
 
 /* --- PRIVATE CONSTANTS ---------------------------------------------------- */
@@ -32,7 +30,7 @@ static uint32_t mudi_leds_ws2812_frame_buffer[WS2812_BIT_N + 1]; /**< Buffer for
 static const stm32_dma_stream_t* dma;
 
 /* --- PUBLIC FUNCTIONS ----------------------------------------------------- */
-void mudi_leds_ws2812b_init(void) {
+void mudi_leds_ws2812b_init() {
 	// Initialize led frame buffer
 	uint32_t i = 0;
 	for (i = 0; i < WS2812_COLOR_BIT_N; i++) {
@@ -45,7 +43,7 @@ void mudi_leds_ws2812b_init(void) {
 	// Configure DMA
 	dma = dmaStreamAlloc(WS2812_DMA_STREAM, 10, NULL, NULL);
 #if (STM32_DMA_SUPPORTS_DMAMUX == TRUE)
-	dmaSetRequestSource(dma, mudi_config.leds_config.leds_pwmDriver_dma_req_source);
+	dmaSetRequestSource(dma, config_ptr->leds_config.leds_pwmDriver_dma_req_source);
 #endif
 	dmaStreamSetPeripheral(dma, &(PWMD4.tim->CCR[WS2812_TIM_CH_NUM]));
 	dmaStreamSetMemory0(dma, mudi_leds_ws2812_frame_buffer);
@@ -55,8 +53,8 @@ void mudi_leds_ws2812b_init(void) {
 }
 
 void mudi_leds_ws2812b_start(void) {
-	//pwmStart(mudi_config.leds_config.leds_pwmDriver, &ws2812_pwm_config);
-	pwmEnableChannel(mudi_config.leds_config.leds_pwmDriver, mudi_config.leds_config.leds_pwmDriver_channel, 0);
+	//pwmStart(config_ptr->leds_config.leds_pwmDriver, &ws2812_pwm_config);
+	pwmEnableChannel(config_ptr->leds_config.leds_pwmDriver, config_ptr->leds_config.leds_pwmDriver_channel, 0);
 
 	// Start DMA
 	dmaStreamEnable(dma);

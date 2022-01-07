@@ -7,8 +7,6 @@
 
 #include "mudi.h"
 
-extern mudi_config_t mudi_config;
-
 void (*api_cb_ptr)(uint8_t*, size_t);
 
 void mudi_api_init(void (*ptr)(uint8_t*, size_t)) {
@@ -28,7 +26,7 @@ void mudi_api_parse_message(uint8_t* data, size_t data_len) {
 					case (0x00): {
 						//Debug ON/OFF command
 						if (data_len > 6) {
-							mudi_config.debug.active = data[7];
+							config_ptr->debug.active = data[7];
 							mudi_midi_usb_send_sysexclusive(1, &data[5], 1); //send ack
 						}
 						break;
@@ -37,13 +35,13 @@ void mudi_api_parse_message(uint8_t* data, size_t data_len) {
 						//CV Test
 						if (data_len == 10) {
 							if(data[7] == 0x01) {
-								mudi_config.cv_config.active_notes_count = 1;
-								mudi_config.cv_config.highest_note = data[8];
-								mudi_config.cv_config.last_note = data[8];
-								mudi_config.cv_config.lowest_note = data[8];
-								mudi_config.cv_config.modValue = data[9]; //Use Velocity to drive MOD out
+								config_ptr->cv_config.active_notes_count = 1;
+								config_ptr->cv_config.highest_note = data[8];
+								config_ptr->cv_config.last_note = data[8];
+								config_ptr->cv_config.lowest_note = data[8];
+								config_ptr->cv_config.modValue = data[9]; //Use Velocity to drive MOD out
 							} else {
-								mudi_config.cv_config.active_notes_count = 0;
+								config_ptr->cv_config.active_notes_count = 0;
 							}
 
 							mudi_cv_send();

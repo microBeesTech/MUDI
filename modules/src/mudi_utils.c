@@ -7,7 +7,7 @@
 
 #include "mudi.h"
 
-extern mudi_config_t mudi_config;
+extern mudi_config_t *config_ptr;
 
 uint8_t mudi_utils_get_midi_message_length(uint8_t status) {
 	switch ((status & 0xF0)) {
@@ -142,7 +142,7 @@ uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm) {
 		uint16_t x1, x2, y1, y2;
 		uint8_t offset = 0;
 
-		switch (mudi_config.keybed_config.velocity_curve) {
+		switch (config_ptr->keybed_config.velocity_curve) {
 		case (VELOCITY_CURVE_LOG):
 			offset = 5;
 			break;
@@ -182,4 +182,21 @@ uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm) {
 	}
 #endif
 	return velocity;
+}
+
+char * mudi_utils_number_to_char_array(int number)
+{
+    char *numberArray = calloc(11, sizeof(char));
+
+    if(number > 0) {
+    	int n = log10(number) + 1;
+        int i;
+        for (i = n-1; i >= 0; --i, number /= 10)
+        {
+            numberArray[i] = (number % 10) + '0';
+        }
+    } else {
+        numberArray[0] = '0';
+    }
+    return numberArray;
 }

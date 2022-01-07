@@ -8,7 +8,7 @@
 #include "mudi.h"
 
 //float podu;
-extern mudi_config_t mudi_config;
+
 /**
  * GATE signal specifications
  *
@@ -47,45 +47,45 @@ void mudi_cv_init() {
 
 void mudi_cv_start() {
 	//PITCH
-	pwmDisableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch1);
-	pwmDisableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch2);
+	pwmDisableChannel(config_ptr->cv_config.pwmDriver, config_ptr->cv_config.pitch_ch1);
+	pwmDisableChannel(config_ptr->cv_config.pwmDriver, config_ptr->cv_config.pitch_ch2);
 	//MOD
-	pwmDisableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.mod_ch);
+	pwmDisableChannel(config_ptr->cv_config.pwmDriver, config_ptr->cv_config.mod_ch);
 }
 
 void mudi_cv_set_mod(uint8_t value) {
-	mudi_config.cv_config.modValue = value;
+	config_ptr->cv_config.modValue = value;
 }
 
 void mudi_cv_send() {
 	pwmcnt_t cv1_duty, cv2_duty;
 	int16_t ref_note, relative_note;
 
-	if (mudi_config.cv_config.active_notes_count > 0) {
-		switch (mudi_config.cv_config.pitch_note_priority) {
+	if (config_ptr->cv_config.active_notes_count > 0) {
+		switch (config_ptr->cv_config.pitch_note_priority) {
 		case (NOTE_PRIORITY_HIGH): {
-			ref_note = mudi_config.cv_config.highest_note;
+			ref_note = config_ptr->cv_config.highest_note;
 			break;
 		}
 		case (NOTE_PRIORITY_LOW): {
-			ref_note = mudi_config.cv_config.lowest_note;
+			ref_note = config_ptr->cv_config.lowest_note;
 			break;
 		}
 		case (NOTE_PRIORITY_LAST): {
-			ref_note = mudi_config.cv_config.last_note;
+			ref_note = config_ptr->cv_config.last_note;
 			break;
 		}
 		}
 
-		relative_note = (ref_note - mudi_config.cv_config.zerov_midi_note) - 0; //-4
+		relative_note = (ref_note - config_ptr->cv_config.zerov_midi_note) - 0; //-4
 		uint8_t u = (relative_note) % 12;
 
 		float output_voltage_mv;
 
-		switch (mudi_config.cv_config.pitch_cv_output) {
+		switch (config_ptr->cv_config.pitch_cv_output) {
 		case (PITCH_CV_OUTPUT_HERTS_PER_VOLT): {
 			u = (relative_note) % 12;
-			relative_note = (ref_note - mudi_config.cv_config.onev_midi_note);
+			relative_note = (ref_note - config_ptr->cv_config.onev_midi_note);
 
 			output_voltage_mv = PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note)); //volts per octave value
 
@@ -98,8 +98,8 @@ void mudi_cv_send() {
 		}
 		case (PITCH_CV_OUTPUT_VOLTS_PER_OCTAVE): {
 			if (relative_note >= 0) {
-				cv1_duty = (pwmcnt_t) (PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note) + mudi_config.cv_config.pb_variation));
-				cv2_duty = (pwmcnt_t) (PITCH_NOTE_DUTY_UNIT * (((float) u) + mudi_config.cv_config.pb_variation));
+				cv1_duty = (pwmcnt_t) (PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note) + config_ptr->cv_config.pb_variation));
+				cv2_duty = (pwmcnt_t) (PITCH_NOTE_DUTY_UNIT * (((float) u) + config_ptr->cv_config.pb_variation));
 			} else {
 				cv1_duty = 0;
 				cv2_duty = 0;
@@ -109,44 +109,44 @@ void mudi_cv_send() {
 		}
 
 		if (cv2_duty <= 10000) {
-			pwmEnableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch1, PWM_PERCENTAGE_TO_WIDTH(mudi_config.cv_config.pwmDriver, cv2_duty));
+			pwmEnableChannel(config_ptr->cv_config.pwmDriver, config_ptr->cv_config.pitch_ch1, PWM_PERCENTAGE_TO_WIDTH(config_ptr->cv_config.pwmDriver, cv2_duty));
 		}
 
 		if (cv1_duty <= 10000) {
-			pwmEnableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.pitch_ch2, PWM_PERCENTAGE_TO_WIDTH(mudi_config.cv_config.pwmDriver, cv1_duty));
+			pwmEnableChannel(config_ptr->cv_config.pwmDriver, config_ptr->cv_config.pitch_ch2, PWM_PERCENTAGE_TO_WIDTH(config_ptr->cv_config.pwmDriver, cv1_duty));
 		}
 	}
 
 	//STEP 2 - MODULATION
 	//Max voltage calculation (costants are from 5 to 12)
-	float max_mod_ref = 100 * (((float) (mudi_config.cv_config.mod_cv_max_voltage + 5)) / ((float) 12));
+	float max_mod_ref = 100 * (((float) (config_ptr->cv_config.mod_cv_max_voltage + 5)) / ((float) 12));
 
-	uint16_t mod_duty = ((mudi_config.cv_config.modValue * max_mod_ref) / 127);
-	pwmcnt_t pw = PWM_PERCENTAGE_TO_WIDTH(mudi_config.cv_config.pwmDriver, (uint32_t)(mod_duty * 90));
+	uint16_t mod_duty = ((config_ptr->cv_config.modValue * max_mod_ref) / 127);
+	pwmcnt_t pw = PWM_PERCENTAGE_TO_WIDTH(config_ptr->cv_config.pwmDriver, (uint32_t)(mod_duty * 90));
 
 	if (pw <= 10000) {
-		pwmEnableChannel(mudi_config.cv_config.pwmDriver, mudi_config.cv_config.mod_ch, pw);
+		pwmEnableChannel(config_ptr->cv_config.pwmDriver, config_ptr->cv_config.mod_ch, pw);
 	}
 
 	//STEP 3 - GATE
-	if (mudi_config.cv_config.active_notes_count > 0) {
-		switch (mudi_config.cv_config.gate_cv_output) {
+	if (config_ptr->cv_config.active_notes_count > 0) {
+		switch (config_ptr->cv_config.gate_cv_output) {
 		case (GATE_CV_OUTPUT_S_TRIGGER):
 			//Active LOW
-			palClearLine(mudi_config.cv_config.gate_0V_line);
+			palClearLine(config_ptr->cv_config.gate_0V_line);
 			break;
 		case (GATE_CV_OUTPUT_V_TRIGGER_12V):
 			//Active HIGH
-			palClearLine(mudi_config.cv_config.gate_12V_line);
+			palClearLine(config_ptr->cv_config.gate_12V_line);
 			break;
 		case (GATE_CV_OUTPUT_V_TRIGGER_5V):
 			//Active HIGH
-			palClearLine(mudi_config.cv_config.gate_5V_line);
+			palClearLine(config_ptr->cv_config.gate_5V_line);
 			break;
 		}
 	} else {
-		palSetLine(mudi_config.cv_config.gate_0V_line);
-		palSetLine(mudi_config.cv_config.gate_5V_line);
-		palSetLine(mudi_config.cv_config.gate_12V_line);
+		palSetLine(config_ptr->cv_config.gate_0V_line);
+		palSetLine(config_ptr->cv_config.gate_5V_line);
+		palSetLine(config_ptr->cv_config.gate_12V_line);
 	}
 }

@@ -7,7 +7,6 @@
 
 #include "mudi.h"
 
-extern mudi_config_t mudi_config;
 leds_play_t lp;
 
 static virtual_timer_t led_vt;
@@ -23,7 +22,7 @@ void mudi_leds_i2c_cb(GPTDriver *gptp) {
 	time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
 	time_msecs_t delta;
 
-	for (y = 0; y < mudi_config.leds_config.leds_num; y++) {
+	for (y = 0; y < config_ptr->leds_config.leds_num; y++) {
 		if (lp.leds_mode[y] != LED_STATUS_ON && lp.leds_mode[y] != LED_STATUS_OFF) {
 			delta = 1000 / lp.leds_mode[y];
 			if (now - lp.leds_timing[y] > delta) {
@@ -42,7 +41,7 @@ void mudi_leds_i2c_cb(GPTDriver *gptp) {
 	//mudi_leds_i2c_ShiftByte(lp.leds_status);
 	//mudi_leds_i2c_Latch();
 
-	chVTSetI(&led_vt, mudi_config.leds_config.led_time, (vtfunc_t) mudi_leds_i2c_cb, NULL);
+	chVTSetI(&led_vt, config_ptr->leds_config.led_time, (vtfunc_t) mudi_leds_i2c_cb, NULL);
 	chSysUnlockFromISR();
 
 }
@@ -61,17 +60,17 @@ void mudi_leds_i2c_start() {
 	txbyte[0] = 0x81;
 
 	txbyte[0] = 0x21; //Turn ON System Oscillator
-	status = i2cMasterTransmitTimeout(mudi_config.leds_config.leds_i2cDriver, mudi_config.leds_config.leds_i2c_addr, txbyte, 1, &rxbyte, 0, TIME_MS2I(500));
+	status = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 1, &rxbyte, 0, TIME_MS2I(500));
 
 	txbyte[0] = 0x81; //Display ON and Blink OFF
-	status = i2cMasterTransmitTimeout(mudi_config.leds_config.leds_i2cDriver, mudi_config.leds_config.leds_i2c_addr, txbyte, 1, &rxbyte, 0, TIME_MS2I(500));
+	status = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 1, &rxbyte, 0, TIME_MS2I(500));
 
 	txbyte[0] = 0xEF; //Dimming to Max (F)
-	status = i2cMasterTransmitTimeout(mudi_config.leds_config.leds_i2cDriver, mudi_config.leds_config.leds_i2c_addr, txbyte, 1, &rxbyte, 0, TIME_MS2I(500));
+	status = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 1, &rxbyte, 0, TIME_MS2I(500));
 
 	if (status == MSG_OK) {
 		mudi_leds_i2c_all_off();
-		//chVTSet(&led_vt, mudi_config.leds_config.led_time, (vtfunc_t) mudi_leds_i2c_cb, NULL);
+		//chVTSet(&led_vt, config_ptr->leds_config.led_time, (vtfunc_t) mudi_leds_i2c_cb, NULL);
 	}
 }
 
@@ -131,7 +130,7 @@ void mudi_leds_i2c_set_brightness(uint8_t lum) {
 	if (lum > 127)
 		lum = 127;
 
-	mudi_config.leds_config.leds_brightness = lum;
+	config_ptr->leds_config.leds_brightness = lum;
 }
 
 void _mudi_leds_i2c_write(){
@@ -147,7 +146,7 @@ void _mudi_leds_i2c_write(){
 		} else {
 			txbyte[1] = lp.leds_status_high >> ((y - 4) * 8);
 		}
-		status = i2cMasterTransmitTimeout(mudi_config.leds_config.leds_i2cDriver, mudi_config.leds_config.leds_i2c_addr, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
+		status = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
 	}
 
 }
