@@ -64,10 +64,6 @@
 #include "midi/hal_midi_usb.h"
 #endif
 
-#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
-#include "lcd/mudi_lcd_hd44780.h"
-#endif
-
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 #include "cv/mudi_cv.h"
 #endif

@@ -103,7 +103,7 @@ void mudi_leds_i2c_all_on() {
 }
 
 void mudi_leds_i2c_drive_led(uint8_t led_num, uint8_t led_val) {
-	if(led_num >= 0 && led_num <=51) {
+	if(led_num <=51) {
 		if (!led_val) {
 			if(led_num < 32) {
 				lp.leds_status_low = (~(1 << led_num)) & lp.leds_status_low;
@@ -135,7 +135,7 @@ void mudi_leds_i2c_set_brightness(uint8_t lum) {
 
 void _mudi_leds_i2c_write(){
 
-	msg_t status = MSG_OK;
+	//msg_t status = MSG_OK;
 	uint8_t rxbyte = 0;
 	uint8_t txbyte[2];
 
@@ -146,7 +146,7 @@ void _mudi_leds_i2c_write(){
 		} else {
 			txbyte[1] = lp.leds_status_high >> ((y - 4) * 8);
 		}
-		status = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
+		i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
 	}
 
 }

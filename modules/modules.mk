@@ -49,9 +49,6 @@ ifneq ($(findstring MUDI_USE_KEYBED TRUE,$(MUDICONF)),)
 		MUDISRC += $(MUDILIB)/modules/src/keybed/mudi_keybed_v2.c
 	endif
 endif
-ifneq ($(findstring MUDI_USE_LCD TRUE,$(MUDICONF)),)
-	MUDISRC += $(MUDILIB)/modules/src/lcd/mudi_lcd_hd44780.c
-endif
 ifneq ($(findstring MUDI_USE_STORAGE TRUE,$(MUDICONF)),)
 	ifneq ($(findstring MUDI_STORAGE_USE_24C256 TRUE,$(MUDICONF)),)
 		MUDISRC += $(MUDILIB)/modules/src/storage/mudi_eeprom_i2c_24C256.c

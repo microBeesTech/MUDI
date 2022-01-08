@@ -110,14 +110,6 @@ typedef struct {
 } mudi_storage_config_t;
 #endif
 
-#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
-#include "lcd/mudi_lcd_hd44780.h"
-
-typedef struct {
-	LCDConfig * lcdConfig;
-} mudi_lcd_config_t;
-#endif
-
 typedef struct {
 	uint16_t mailboxes_reset_cnt;
 	uint16_t mailboxes_full_cnt;
@@ -136,9 +128,6 @@ typedef struct {
 #endif
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	mudi_keybed_config_t keybed_config;
-#endif
-#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
-	mudi_lcd_config_t lcd_config;
 #endif
 #if defined(MUDI_USE_STORAGE) && MUDI_USE_STORAGE == TRUE
 	mudi_storage_config_t storage_config;

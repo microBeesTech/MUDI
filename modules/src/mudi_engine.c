@@ -187,10 +187,6 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config) {
 	mudi_keybed_init();
 #endif
 
-#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
-	mudi_lcd_hd44780_lcdInit();
-#endif
-
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	mudi_cv_init();
 #endif
@@ -255,10 +251,6 @@ void mudi_engine_start() {
 
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	mudi_keybed_start();
-#endif
-
-#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
-	mudi_lcd_hd44780_lcdStart(&LCDD1, config_ptr->lcd_config.lcdConfig);
 #endif
 
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
