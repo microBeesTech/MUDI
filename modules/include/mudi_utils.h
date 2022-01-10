@@ -25,5 +25,7 @@ systime_t mudi_utils_get_time_delta(systime_t start, systime_t end);
 uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm);
 
 char * mudi_utils_number_to_char_array(int number);
+uint8_t mudi_utils_is_sequencer_playing_in_transposition_mode(void);
+uint8_t mudi_utils_is_arpeggiator_playing(void);
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_UTILS_H_ */

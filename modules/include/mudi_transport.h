@@ -47,25 +47,6 @@
 #define MT_STATUS_STOP			2U
 #define MT_STATUS_PAUSE			3U
 
-typedef struct {
-	float bpm;
-	uint16_t ref_ticks;
-	uint16_t ticks;
-	uint16_t metronome_ticks;
-	int16_t tick_gap;
-	uint16_t beats;
-	uint16_t sync_in_msg_counter;
-	systime_t sync_in_message_time;
-	uint8_t status;
-	uint8_t stopRequest;
-	uint8_t playArmed;
-	uint8_t synchronized;
-#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
-	gptcnt_t main_bpm_interval;
-	gptcnt_t scaled_bpm_interval;
-#endif
-} transport_play_t;
-
 void mudi_transport_init(void);
 
 void mudi_transport_configure(uint8_t sync_source, uint8_t sync_ppq, uint8_t tap_count);

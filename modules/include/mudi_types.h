@@ -95,7 +95,6 @@ typedef struct {
 	uint8_t num_in_lines;
 	uint8_t num_out_lines;
 	uint8_t velocity_curve;
-	uint8_t note_transposition;
 	uint8_t velocity_noteoff_value;
 	uint8_t keynum_offset;
 } mudi_keybed_config_t;
@@ -118,8 +117,60 @@ typedef struct {
 } mudi_debug_t;
 
 typedef struct {
+	float bpm;
+	uint16_t ref_ticks;
+	uint16_t ticks;
+	uint16_t metronome_ticks;
+	int16_t tick_gap;
+	uint16_t beats;
+	uint16_t sync_in_msg_counter;
+	systime_t sync_in_message_time;
+	uint8_t status;
+	uint8_t stopRequest;
+	uint8_t playArmed;
+	uint8_t synchronized;
+#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
+	gptcnt_t main_bpm_interval;
+	gptcnt_t scaled_bpm_interval;
+#endif
+} mudi_transport_play_t;
+
+typedef struct {
+	/** Indicates the notes that are currently playing (also hold and transposed notes) **/
+	uint8_t playing_notes[MUDI_KEYBOARD_POLIPHONY];
+	/** Indicates the note offset to use in case of transpose change between note ON/OFF **/
+	int8_t playing_notes_offset[MUDI_KEYBOARD_POLIPHONY];
+	/** Stores the status of the playing note (pressed, hold) **/
+	uint8_t playing_notes_status[MUDI_KEYBOARD_POLIPHONY];
+	/** Stores the source of the playing note (slim keyboard, MIDI or USB, SEQ/ARP ecc...) **/
+	uint8_t playing_notes_source[MUDI_KEYBOARD_POLIPHONY];
+	/** Stores the MIDI status of the note **/
+	uint8_t playing_notes_midi_status[MUDI_KEYBOARD_POLIPHONY];
+	/** Indicates the velocity number of playing note **/
+	uint8_t playing_vel[MUDI_KEYBOARD_POLIPHONY];
+	/** Stores the order in which the playing notes were pressed **/
+	uint8_t playing_order[MUDI_KEYBOARD_POLIPHONY];
+
+	//count how many notes are currently simoultaneously in NOTE ON status (for CV mainly)
+	uint8_t active_notes_count;
+	//count how many notes are currently simoultaneously playing (max 32)... also the Held ones
+	uint8_t playing_notes_count;
+	//count how many keys are pressed
+	uint8_t pressed_keys_count;
+
+	//indicates the lowest note currently playing
+	uint8_t lowest_note;
+	//indicates the highest note currently playing
+	uint8_t highest_note;
+	//indicates the highest note currently pressed on slim keyboard
+	uint8_t highest_pressed_note;
+	//indicates the last note played
+	uint8_t last_note;
+} mudi_play_status_t;
+
+typedef struct {
 	mudi_debug_t debug;
-	mudi_transport_config_t transport_config;
+	mudi_play_status_t mudi_play_status;
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 	mudi_leds_config_t leds_config;
 #endif
@@ -135,6 +186,21 @@ typedef struct {
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	mudi_cv_config_t cv_config;
 #endif
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
+	mudi_transport_config_t transport_config;
+	mudi_transport_play_t transport_play;
+#endif
+	uint8_t out_midi_channel; //0-15
+	uint8_t in_midi_channel; //0-15
+	int8_t transposition_in_midi_channel; //0-16 if(16) ---> use in_midi_channel
+
+	uint8_t note_transposition;
+
+	uint8_t machine_status;
+	uint8_t keybed_function;
+	uint8_t recording;
+	uint8_t hold;
+
 } mudi_config_t;
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_TYPES_H_ */

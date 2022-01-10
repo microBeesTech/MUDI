@@ -7,7 +7,6 @@
 
 #include "mudi.h"
 
-mudi_play_status_t mudi_play_status;
 mudi_config_t *config_ptr;
 
 static mudi_message_t buffers[MUDI_MAILBOX_NUM_BUFFERS];
@@ -111,30 +110,24 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 			case (MUDI_MSG_CODE_KEYBED_EVENT): {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 				//Note Transposition
-				mm->msg_data[1] = mm->msg_data[1] + config_ptr->keybed_config.note_transposition;
+				mm->msg_data[1] = mm->msg_data[1] + config_ptr->note_transposition;
 
-				if (mm->msg_data[0] == MIDI_NOTE_ON) {
+				if(mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
 					//Clean Held notes if no other key is already pressed
-					if (mudi_play_status.pressed_keys_count == 0) {
+					if (config_ptr->mudi_play_status.pressed_keys_count == 0) {
 						mudi_engine_play_clean_on_hold_notes();
 					}
 
-					uint8_t contVal = mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID);
-
-					switch (contVal) {
-					case (NOT_PRESENT):
-						//swing_play_add_note(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID);
-						//swing_play_reorder_arrays();
-						break;
-					case (PRESENT):
-						break;
-					case (ON_HOLD):
-						//Mark to not send a NOTE ON message
-						//sm->sysex_data[0] = 0xFF;
-						break;
+					if(!mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID)) {
+						mudi_engine_play_add_note(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID);
+						mudi_engine_play_reorder_arrays();
 					}
-				} else {
+				} else if (mudi_utils_is_note_off(mm->msg_data[0], mm->msg_data[2])) {
+					mudi_engine_play_remove_note(mm->msg_data[1], MUDI_KEYBED_MODULE_ID);
+				}
 
+				if (config_ptr->transport_play.status != MT_STATUS_PLAY) {
+					mudi_engine_play_update_stats();
 				}
 
 				(*cb_ptr)(mm);
@@ -259,57 +252,204 @@ void mudi_engine_start() {
 }
 
 void mudi_engine_play_clean_on_hold_notes() {
-	for (int8_t y = 0; y < mudi_play_status.playing_notes_count; y++) {
-		if (mudi_play_status.playing_notes_status[y] == KEY_HOLD_STATE) {
+	for (int8_t y = 0; y < config_ptr->mudi_play_status.playing_notes_count; y++) {
+		if (config_ptr->mudi_play_status.playing_notes_status[y] == KEY_HOLD_STATE) {
 
 			//sends NOTE_OFF...
 			mudi_message_t msg;
 			msg.sender = MUDI_ENGINE_MODULE_ID;
 			msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
-			//msg.msg_data[0] = MIDI_NOTE_OFF | mudi_engine_get_midi_ch_for_source();
-			msg.msg_data[1] = mudi_play_status.playing_notes[y];
+			msg.msg_data[0] = MIDI_NOTE_OFF | mudi_engine_get_midi_ch_for_source(MUDI_ENGINE_MODULE_ID);
+			msg.msg_data[1] = config_ptr->mudi_play_status.playing_notes[y];
 			msg.msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
 			msg.msg_len = 3;
 			mudi_engine_send_message(&msg, 1);
-			/*uint8_t s_data[4];
-			 s_data[0] = SWING_MSG_CODE_MIDI_MSG_READY_EVENT;
-			 s_data[1] = MIDI_NOTE_OFF | realSusMidiChannel;
-			 //remote transpose value because it will be applied when NOTE OFF is precessed
-			 s_data[2] = sw_keys.playing_notes[y];
-			 s_data[3] = VELOCITY_ON_NOTE_OFF_VALUE;
-			 swing_mm_send_message(&s_data[0], 4, 1);*/
 
 			//Remove from arrays
-			for (uint8_t t = 0; t < (mudi_play_status.playing_notes_count - y - 0); t++) {
-				mudi_play_status.playing_notes[y + t] = mudi_play_status.playing_notes[y + t + 1];
-				mudi_play_status.playing_vel[y + t] = mudi_play_status.playing_vel[y + t + 1];
-				mudi_play_status.playing_order[y + t] = mudi_play_status.playing_order[y + t + 1];
-				mudi_play_status.playing_notes_status[y + t] = mudi_play_status.playing_notes_status[y + t + 1];
-				mudi_play_status.playing_notes_source[y + t] = mudi_play_status.playing_notes_source[y + t + 1];
+			for (uint8_t t = 0; t < (config_ptr->mudi_play_status.playing_notes_count - y - 0); t++) {
+				config_ptr->mudi_play_status.playing_notes[y + t] = config_ptr->mudi_play_status.playing_notes[y + t + 1];
+				config_ptr->mudi_play_status.playing_vel[y + t] = config_ptr->mudi_play_status.playing_vel[y + t + 1];
+				config_ptr->mudi_play_status.playing_order[y + t] = config_ptr->mudi_play_status.playing_order[y + t + 1];
+				config_ptr->mudi_play_status.playing_notes_status[y + t] = config_ptr->mudi_play_status.playing_notes_status[y + t + 1];
+				config_ptr->mudi_play_status.playing_notes_source[y + t] = config_ptr->mudi_play_status.playing_notes_source[y + t + 1];
 			}
 			y--;
-			mudi_play_status.playing_notes_count--;
+			config_ptr->mudi_play_status.playing_notes_count--;
 		}
 	}
 }
 
 uint8_t mudi_engine_play_contains(uint8_t note, uint8_t velocity, uint8_t source) {
-	uint8_t out = NOT_PRESENT;
+	uint8_t out = 0;
 
-	for (uint8_t i = 0; i < mudi_play_status.playing_notes_count; i++) {
-		if (mudi_play_status.playing_notes[i] == note) {
+	for (uint8_t i = 0; i < config_ptr->mudi_play_status.playing_notes_count; i++) {
+		if (config_ptr->mudi_play_status.playing_notes[i] == note) {
 			if (source == MUDI_KEYBED_MODULE_ID) {
-				mudi_play_status.playing_notes_source[i] = source;
-				mudi_play_status.playing_vel[i] = velocity; //update velocity
-				if (mudi_play_status.playing_notes_status[i] == KEY_HOLD_STATE) {
-					out = ON_HOLD;
-				} else {
-					out = PRESENT;
+				config_ptr->mudi_play_status.playing_notes_source[i] = source;
+				config_ptr->mudi_play_status.playing_vel[i] = velocity; //update velocity
+				if (config_ptr->mudi_play_status.playing_notes_status[i] != KEY_HOLD_STATE) {
+					out = 1;
 				}
-				mudi_play_status.playing_notes_status[i] = KEY_MK_STATE;
+				config_ptr->mudi_play_status.playing_notes_status[i] = KEY_MK_STATE;
 			}
-			mudi_play_status.playing_notes_midi_status[i] = MIDI_NOTE_ON;
+			config_ptr->mudi_play_status.playing_notes_midi_status[i] = MIDI_NOTE_ON;
 		}
 	}
 	return out;
+}
+
+uint8_t mudi_engine_get_midi_ch_for_source(uint8_t sourceID) {
+	uint8_t channel = 0;
+	switch (sourceID) {
+	case (MUDI_ENGINE_MODULE_ID): {
+		channel = config_ptr->out_midi_channel;
+		break;
+	}
+	}
+}
+
+void mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) {
+	config_ptr->mudi_play_status.playing_notes[config_ptr->mudi_play_status.playing_notes_count] = note;
+	config_ptr->mudi_play_status.playing_vel[config_ptr->mudi_play_status.playing_notes_count] = velocity;
+
+	config_ptr->mudi_play_status.playing_order[config_ptr->mudi_play_status.playing_notes_count] = mudi_engine_play_get_max_order();
+
+	config_ptr->mudi_play_status.playing_notes_status[config_ptr->mudi_play_status.playing_notes_count] = KEY_MK_STATE;
+	config_ptr->mudi_play_status.playing_notes_source[config_ptr->mudi_play_status.playing_notes_count] = source;
+	config_ptr->mudi_play_status.playing_notes_offset[config_ptr->mudi_play_status.playing_notes_count] = 0;
+
+	config_ptr->mudi_play_status.playing_notes_midi_status[config_ptr->mudi_play_status.playing_notes_count] = MIDI_NOTE_ON;
+	if ((source == MUDI_ENGINE_MODULE_ID) && mudi_utils_is_sequencer_playing_in_transposition_mode()) {
+		config_ptr->mudi_play_status.playing_notes_midi_status[config_ptr->mudi_play_status.playing_notes_count] = MIDI_NOTE_OFF;
+	}
+
+	if ((source == MUDI_ENGINE_MODULE_ID) && mudi_utils_is_arpeggiator_playing()) {
+		config_ptr->mudi_play_status.playing_notes_midi_status[config_ptr->mudi_play_status.playing_notes_count] = MIDI_NOTE_OFF;
+	}
+
+	if (config_ptr->mudi_play_status.playing_notes_count < MUDI_KEYBOARD_POLIPHONY) {
+		config_ptr->mudi_play_status.playing_notes_count++;
+	}
+}
+
+uint8_t mudi_engine_play_get_max_order() {
+	uint8_t out = 0;
+	for (uint8_t ind = 0; ind < config_ptr->mudi_play_status.playing_notes_count; ind++) {
+		out++;
+	}
+	return out;
+}
+
+void mudi_engine_play_reorder_arrays() {
+	uint8_t i, j;
+	uint8_t temp1, temp2, temp3, temp4, temp5, temp6, temp7;
+
+	for (i = 0; i < config_ptr->mudi_play_status.playing_notes_count; i++) {
+		for (j = (config_ptr->mudi_play_status.playing_notes_count - 1); j > 0; j--) {
+			if ((j > i) && (config_ptr->mudi_play_status.playing_notes[i] > config_ptr->mudi_play_status.playing_notes[j])) {
+				temp1 = config_ptr->mudi_play_status.playing_notes[i];
+				temp2 = config_ptr->mudi_play_status.playing_vel[i];
+				temp3 = config_ptr->mudi_play_status.playing_order[i];
+				temp4 = config_ptr->mudi_play_status.playing_notes_status[i];
+				temp5 = config_ptr->mudi_play_status.playing_notes_source[i];
+				temp6 = config_ptr->mudi_play_status.playing_notes_midi_status[i];
+				temp7 = config_ptr->mudi_play_status.playing_notes_offset[i];
+				config_ptr->mudi_play_status.playing_notes[i] = config_ptr->mudi_play_status.playing_notes[j];
+				config_ptr->mudi_play_status.playing_vel[i] = config_ptr->mudi_play_status.playing_vel[j];
+				config_ptr->mudi_play_status.playing_order[i] = config_ptr->mudi_play_status.playing_order[j];
+				config_ptr->mudi_play_status.playing_notes_status[i] = config_ptr->mudi_play_status.playing_notes_status[j];
+				config_ptr->mudi_play_status.playing_notes_source[i] = config_ptr->mudi_play_status.playing_notes_source[j];
+				config_ptr->mudi_play_status.playing_notes_midi_status[i] = config_ptr->mudi_play_status.playing_notes_midi_status[j];
+				config_ptr->mudi_play_status.playing_notes_offset[i] = config_ptr->mudi_play_status.playing_notes_offset[j];
+				config_ptr->mudi_play_status.playing_notes[j] = temp1;
+				config_ptr->mudi_play_status.playing_vel[j] = temp2;
+				config_ptr->mudi_play_status.playing_order[j] = temp3;
+				config_ptr->mudi_play_status.playing_notes_status[j] = temp4;
+				config_ptr->mudi_play_status.playing_notes_source[j] = temp5;
+				config_ptr->mudi_play_status.playing_notes_midi_status[j] = temp6;
+				config_ptr->mudi_play_status.playing_notes_offset[j] = temp7;
+			}
+		}
+	}
+}
+
+void mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
+	uint8_t deleteNoteOrder = -1;
+
+	for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
+		if (config_ptr->mudi_play_status.playing_notes[y] == (note - config_ptr->mudi_play_status.playing_notes_offset[y])) {
+
+			//updates note in order to send correct NOTE_OFF event
+			note -= config_ptr->mudi_play_status.playing_notes_offset[y];
+			config_ptr->mudi_play_status.playing_notes_midi_status[y] = MIDI_NOTE_OFF;
+
+			if (config_ptr->hold && (config_ptr->mudi_play_status.playing_notes_source[y] == MUDI_ENGINE_MODULE_ID) && (source == MUDI_ENGINE_MODULE_ID)) {
+				//if (swing_settings.hold_switch_function != HOLD_SWITCH_FUNCTION_SUSTAIN) {
+				// don't remove the note... mark as Held
+				config_ptr->mudi_play_status.playing_notes_status[y] = KEY_HOLD_STATE;
+				//}
+			} else {
+				if ((source == MUDI_ENGINE_MODULE_ID) && (!config_ptr->hold)) {
+					deleteNoteOrder = config_ptr->mudi_play_status.playing_order[y];
+				}
+				if (source == config_ptr->mudi_play_status.playing_notes_source[y]) {
+					//remove
+					if (config_ptr->mudi_play_status.playing_notes_count > 0) {
+						for (uint8_t t = 0; t < (config_ptr->mudi_play_status.playing_notes_count - y); t++) {
+							config_ptr->mudi_play_status.playing_notes[y + t] = config_ptr->mudi_play_status.playing_notes[y + t + 1];
+							config_ptr->mudi_play_status.playing_vel[y + t] = config_ptr->mudi_play_status.playing_vel[y + t + 1];
+							config_ptr->mudi_play_status.playing_order[y + t] = config_ptr->mudi_play_status.playing_order[y + t + 1];
+							config_ptr->mudi_play_status.playing_notes_status[y + t] = config_ptr->mudi_play_status.playing_notes_status[y + t + 1];
+							config_ptr->mudi_play_status.playing_notes_source[y + t] = config_ptr->mudi_play_status.playing_notes_source[y + t + 1];
+							config_ptr->mudi_play_status.playing_notes_midi_status[y + t] = config_ptr->mudi_play_status.playing_notes_midi_status[y + t + 1];
+							config_ptr->mudi_play_status.playing_notes_offset[y + t] = config_ptr->mudi_play_status.playing_notes_offset[y + t + 1];
+						}
+						config_ptr->mudi_play_status.playing_notes_count--;
+					}
+				}
+			}
+		}
+	}
+
+	if (deleteNoteOrder != -1) {
+		for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
+			if (config_ptr->mudi_play_status.playing_order[y] > deleteNoteOrder) {
+				config_ptr->mudi_play_status.playing_order[y] = config_ptr->mudi_play_status.playing_order[y] - 1;
+			}
+		}
+	}
+}
+
+void mudi_engine_play_update_stats() {
+	config_ptr->mudi_play_status.highest_pressed_note = 0;
+
+	config_ptr->mudi_play_status.lowest_note = 255;
+	config_ptr->mudi_play_status.highest_note = 0;
+	config_ptr->mudi_play_status.active_notes_count = 0;
+	config_ptr->mudi_play_status.pressed_keys_count = 0;
+
+	int order_counter = -1;
+
+	for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
+		if (config_ptr->mudi_play_status.playing_notes_status[y] == KEY_MK_STATE) {
+			config_ptr->mudi_play_status.pressed_keys_count++;
+			if (config_ptr->mudi_play_status.playing_notes[y] > config_ptr->mudi_play_status.highest_pressed_note) {
+				config_ptr->mudi_play_status.highest_pressed_note = config_ptr->mudi_play_status.playing_notes[y];
+			}
+		}
+
+		if (config_ptr->mudi_play_status.playing_notes_midi_status[y] == MIDI_NOTE_ON) {
+			if (config_ptr->mudi_play_status.playing_notes[y] > config_ptr->mudi_play_status.highest_note) {
+				config_ptr->mudi_play_status.highest_note = config_ptr->mudi_play_status.playing_notes[y];
+			}
+			if (config_ptr->mudi_play_status.playing_notes[y] < config_ptr->mudi_play_status.lowest_note) {
+				config_ptr->mudi_play_status.lowest_note = config_ptr->mudi_play_status.playing_notes[y];
+			}
+			if (config_ptr->mudi_play_status.playing_order[y] > order_counter) {
+				config_ptr->mudi_play_status.last_note = config_ptr->mudi_play_status.playing_notes[y];
+				order_counter = config_ptr->mudi_play_status.playing_order[y];
+			}
+			config_ptr->mudi_play_status.active_notes_count++;
+		}
+	}
 }

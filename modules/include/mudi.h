@@ -8,10 +8,6 @@
 #ifndef MUDI_MODULES_INCLUDE_MUDI_H_
 #define MUDI_MODULES_INCLUDE_MUDI_H_
 
-#include <string.h>
-#include <math.h>
-#include <stdlib.h>
-
 #include "ch.h"
 #include "hal.h"
 #include "mudiconf.h"

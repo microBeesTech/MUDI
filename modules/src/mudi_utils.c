@@ -200,3 +200,26 @@ char * mudi_utils_number_to_char_array(int number)
     }
     return numberArray;
 }
+
+uint8_t mudi_utils_is_sequencer_playing_in_transposition_mode() {
+
+	uint8_t cond1 = config_ptr->machine_status == ME_MODE_SEQUENCER;
+	uint8_t cond2 = config_ptr->transport_play.status == MT_STATUS_PLAY;
+	uint8_t cond3 = config_ptr->keybed_function == ME_KEYBED_FUNCTION_TRANSPOSE;
+	uint8_t cond4 = config_ptr->recording;
+	if (cond1 && cond2 && cond3 && !cond4) {
+		return 1;
+	} else {
+		return 0;
+	}
+}
+
+uint8_t mudi_utils_is_arpeggiator_playing() {
+	uint8_t cond1 = config_ptr->machine_status == ME_MODE_ARPEGGIATOR;
+	uint8_t cond2 = config_ptr->transport_play.status == MT_STATUS_PLAY;
+	if (cond1 && cond2) {
+		return 1;
+	} else {
+		return 0;
+	}
+}

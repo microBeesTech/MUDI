@@ -6,8 +6,7 @@
  */
 #include "mudi.h"
 
-transport_play_t transport_play;
-
+extern mudi_config_t *config_ptr;
 mudi_message_t msg;
 
 uint64_t last_gpt_msg = 0xFFFFFFFFFFFFFFFF;
@@ -28,46 +27,46 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 	 * If STOP was requested, we do it only when tick index is 0 to ensure
 	 * all the modules playing (e.g. arpeggiator, sequencer) complete the beat stuffs (e.g. send NOTE OFF)
 	 */
-	if (transport_play.stopRequest) {
-		if ((transport_play.ticks % MT_ENGINE_TPQN) == 0) {
+	if (config_ptr->transport_play.stopRequest) {
+		if ((config_ptr->transport_play.ticks % MT_ENGINE_TPQN) == 0) {
 			mudi_transport_stop(0);
 		}
 	}
 
-	if ((transport_play.status == MT_STATUS_PLAY) && (transport_play.synchronized)) {
+	if ((config_ptr->transport_play.status == MT_STATUS_PLAY) && (config_ptr->transport_play.synchronized)) {
 
 		if (!paused) {
-			uint16_t tm = transport_play.ticks % MT_ENGINE_TPQN;
+			uint16_t tm = config_ptr->transport_play.ticks % MT_ENGINE_TPQN;
 
 			//******************** TICK MESSAGES ******************************
 			msg.sender = MUDI_TRANSPORT_MODULE_ID;
 			msg.messageCode = MUDI_MSG_CODE_TRANSPORT_TICK_EVENT;
 			msg.msg_data[0] = tm >> 8;
 			msg.msg_data[1] = tm;
-			msg.msg_data[2] = transport_play.beats >> 8;
-			msg.msg_data[3] = transport_play.beats;
+			msg.msg_data[2] = config_ptr->transport_play.beats >> 8;
+			msg.msg_data[3] = config_ptr->transport_play.beats;
 			msg.msg_len = 4;
 			mudi_engine_send_message(&msg, 1);
 
-			uint64_t modTick = transport_play.ticks / config_ptr->transport_config.scale;
+			uint64_t modTick = config_ptr->transport_play.ticks / config_ptr->transport_config.scale;
 
 			if (last_modTick != modTick) {
 				last_modTick = modTick;
 
 				// BEAT Messages (start and half time)
-				if ((transport_play.metronome_ticks % MT_ENGINE_TPQN) == 0) {
-					transport_play.beats++;
+				if ((config_ptr->transport_play.metronome_ticks % MT_ENGINE_TPQN) == 0) {
+					config_ptr->transport_play.beats++;
 					msg.sender = MUDI_TRANSPORT_MODULE_ID;
 					msg.messageCode = MUDI_MSG_CODE_START_BEAT_EVENT;
-					msg.msg_data[0] = transport_play.beats >> 8;
-					msg.msg_data[1] = transport_play.beats;
+					msg.msg_data[0] = config_ptr->transport_play.beats >> 8;
+					msg.msg_data[1] = config_ptr->transport_play.beats;
 					msg.msg_len = 2;
 					mudi_engine_send_message(&msg, 1);
-				} else if ((transport_play.metronome_ticks % MT_ENGINE_TPQN) == (MT_ENGINE_TPQN / 2)) {
+				} else if ((config_ptr->transport_play.metronome_ticks % MT_ENGINE_TPQN) == (MT_ENGINE_TPQN / 2)) {
 					msg.sender = MUDI_TRANSPORT_MODULE_ID;
 					msg.messageCode = MUDI_MSG_CODE_HALF_BEAT_EVENT;
-					msg.msg_data[0] = transport_play.beats >> 8;
-					msg.msg_data[1] = transport_play.beats;
+					msg.msg_data[0] = config_ptr->transport_play.beats >> 8;
+					msg.msg_data[1] = config_ptr->transport_play.beats;
 					msg.msg_len = 2;
 					mudi_engine_send_message(&msg, 1);
 				}
@@ -75,7 +74,7 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 				/**
 				 * MIDI TIMING CLOCK Messages (sent 24 times per quarter).
 				 */
-				if (!(transport_play.metronome_ticks % (MT_ENGINE_TPQN / 24))) {
+				if (!(config_ptr->transport_play.metronome_ticks % (MT_ENGINE_TPQN / 24))) {
 					//MIDI time clock message...
 					msg.sender = MUDI_TRANSPORT_MODULE_ID;
 					msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_CLOCK_EVENT;
@@ -90,7 +89,7 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 				 * are already sent on the OUT port as they arrive by the master.
 				 */
 				if (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_TRIG) {
-					uint16_t sync_tick = transport_play.metronome_ticks % (MT_ENGINE_TPQN / config_ptr->transport_config.sync_out_ppq);
+					uint16_t sync_tick = config_ptr->transport_play.metronome_ticks % (MT_ENGINE_TPQN / config_ptr->transport_config.sync_out_ppq);
 
 					if (sync_tick == 0) {
 						trig_message_high = 1;
@@ -123,43 +122,43 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 					}
 				} //trig out messages
 
-				if (!(transport_play.ticks % (uint8_t) config_ptr->transport_config.scale)) {
-					transport_play.metronome_ticks++;
+				if (!(config_ptr->transport_play.ticks % (uint8_t) config_ptr->transport_config.scale)) {
+					config_ptr->transport_play.metronome_ticks++;
 				}
 
 			} //ignore
 		} //paused
 
 		/************************* PLL CALCULATION ***************************
-		 * PLL Calculation. We evaluate the difference between 'transport_play.ref_ticks' that
-		 * represents the reference count (counted every sync in message) and 'transport_play.metronome_ticks'
+		 * PLL Calculation. We evaluate the difference between 'config_ptr->transport_play.ref_ticks' that
+		 * represents the reference count (counted every sync in message) and 'config_ptr->transport_play.metronome_ticks'
 		 * that represents the actual count (ignoring SCALE and RATCHETs).
 		 * When INTERNAL SYNC... we are always in phase so force gap to zero.
 		 */
-		if ((config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT) && (transport_play.ref_ticks > 0)) {
-			if (!transport_play.stopRequest) {
-				transport_play.tick_gap = transport_play.ref_ticks - (transport_play.metronome_ticks - 0);
+		if ((config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT) && (config_ptr->transport_play.ref_ticks > 0)) {
+			if (!config_ptr->transport_play.stopRequest) {
+				config_ptr->transport_play.tick_gap = config_ptr->transport_play.ref_ticks - (config_ptr->transport_play.metronome_ticks - 0);
 			} else {
 				//force to reach rapidly the end of beat to STOP
-				transport_play.tick_gap = 1;
+				config_ptr->transport_play.tick_gap = 1;
 			}
 		} else {
-			transport_play.tick_gap = 0;
+			config_ptr->transport_play.tick_gap = 0;
 		}
 
-		if ((transport_play.tick_gap < (-(MT_ENGINE_TPQN / config_ptr->transport_config.sync_in_ppq)))) {
+		if ((config_ptr->transport_play.tick_gap < (-(MT_ENGINE_TPQN / config_ptr->transport_config.sync_in_ppq)))) {
 			paused = 1;
-		} else if (transport_play.tick_gap > 0) {
-			transport_play.ticks++;
+		} else if (config_ptr->transport_play.tick_gap > 0) {
+			config_ptr->transport_play.ticks++;
 			paused = 0;
 			gptChangeInterval(config_ptr->transport_config.gptDriver, MT_ENGINE_MIN_INTERVAL);
 		} else {
 			paused = 0;
-			transport_play.ticks = transport_play.ticks % MT_ENGINE_TPQN;
-			last_modTick = transport_play.ticks / config_ptr->transport_config.scale;
+			config_ptr->transport_play.ticks = config_ptr->transport_play.ticks % MT_ENGINE_TPQN;
+			last_modTick = config_ptr->transport_play.ticks / config_ptr->transport_config.scale;
 
-			transport_play.ticks++;
-			gptChangeInterval(config_ptr->transport_config.gptDriver, transport_play.scaled_bpm_interval);
+			config_ptr->transport_play.ticks++;
+			gptChangeInterval(config_ptr->transport_config.gptDriver, config_ptr->transport_play.scaled_bpm_interval);
 		}
 	} else {
 		if (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_TRIG) {
@@ -227,8 +226,8 @@ static GPTConfig transport_engine_timer_cfg = { MT_ENGINE_FREQUENCY, transport_e
 void mudi_transport_init() {
 
 	//Default values
-	transport_play.bpm = MT_ENGINE_DEFAULT_BPM;
-	transport_play.status = MT_STATUS_STOP;
+	config_ptr->transport_play.bpm = MT_ENGINE_DEFAULT_BPM;
+	config_ptr->transport_play.status = MT_STATUS_STOP;
 
 	if (config_ptr->transport_config.scale == 0) {
 		config_ptr->transport_config.scale = 1.0f;
@@ -257,15 +256,15 @@ void mudi_transport_init() {
 }
 
 void mudi_transport_reset() {
-	transport_play.ref_ticks = 0;
-	transport_play.ticks = 0;
-	transport_play.beats = 0;
-	transport_play.sync_in_msg_counter = 0;
-	transport_play.tick_gap = 0;
-	transport_play.metronome_ticks = 0;
-	transport_play.stopRequest = 0;
-	transport_play.synchronized = 0;
-	transport_play.playArmed = 0;
+	config_ptr->transport_play.ref_ticks = 0;
+	config_ptr->transport_play.ticks = 0;
+	config_ptr->transport_play.beats = 0;
+	config_ptr->transport_play.sync_in_msg_counter = 0;
+	config_ptr->transport_play.tick_gap = 0;
+	config_ptr->transport_play.metronome_ticks = 0;
+	config_ptr->transport_play.stopRequest = 0;
+	config_ptr->transport_play.synchronized = 0;
+	config_ptr->transport_play.playArmed = 0;
 }
 
 void mudi_transport_configure(uint8_t sync_source, uint8_t sync_ppq, uint8_t tap_count) {
@@ -306,11 +305,11 @@ uint8_t mudi_transport_get_sync_source() {
 }
 
 float mudi_transport_get_bpm(void) {
-	return transport_play.bpm;
+	return config_ptr->transport_play.bpm;
 }
 
 int16_t mudi_transport_get_ticks_gap() {
-	return transport_play.tick_gap;
+	return config_ptr->transport_play.tick_gap;
 }
 
 void mudi_transport_set_sync_ppq(uint8_t sync_ppq) {
@@ -325,37 +324,37 @@ void mudi_transport_set_taps(uint8_t tap_count) {
 void mudi_transport_start() {
 	mudi_transport_reset();
 	gptStart(config_ptr->transport_config.gptDriver, &transport_engine_timer_cfg);
-	gptStartContinuous(config_ptr->transport_config.gptDriver, transport_play.main_bpm_interval);
+	gptStartContinuous(config_ptr->transport_config.gptDriver, config_ptr->transport_play.main_bpm_interval);
 	mudi_transport_configure_timer();
 }
 
 void mudi_transport_play(uint8_t immediate) {
-	transport_play.stopRequest = 0;
+	config_ptr->transport_play.stopRequest = 0;
 
 	if (immediate) {
-		transport_play.playArmed = 1;
-		transport_play.status = MT_STATUS_PLAY;
+		config_ptr->transport_play.playArmed = 1;
+		config_ptr->transport_play.status = MT_STATUS_PLAY;
 	} else {
 		switch (config_ptr->transport_config.sync_source) {
 		case (MT_SYNC_SOURCE_MIDI):
 		case (MT_SYNC_SOURCE_USB): {
 			if (config_ptr->transport_config.use_midi_start) {
-				transport_play.playArmed = 1;
-				transport_play.status = MT_STATUS_PLAY;
+				config_ptr->transport_play.playArmed = 1;
+				config_ptr->transport_play.status = MT_STATUS_PLAY;
 			}
 			break;
 		}
 		case (MT_SYNC_SOURCE_TRIG): {
 			if (config_ptr->transport_config.use_gate_start) {
-				transport_play.playArmed = 1;
-				transport_play.status = MT_STATUS_PLAY;
+				config_ptr->transport_play.playArmed = 1;
+				config_ptr->transport_play.status = MT_STATUS_PLAY;
 			}
 			break;
 		}
 		case (MT_SYNC_SOURCE_INT): {
-			transport_play.playArmed = 1;
-			transport_play.status = MT_STATUS_PLAY;
-			transport_play.synchronized = 1;
+			config_ptr->transport_play.playArmed = 1;
+			config_ptr->transport_play.status = MT_STATUS_PLAY;
+			config_ptr->transport_play.synchronized = 1;
 			break;
 		}
 		}
@@ -368,34 +367,34 @@ void mudi_transport_stop(uint8_t safe) {
 		case (MT_SYNC_SOURCE_MIDI):
 		case (MT_SYNC_SOURCE_USB): {
 			if (config_ptr->transport_config.use_midi_start) {
-				transport_play.stopRequest = 1;
+				config_ptr->transport_play.stopRequest = 1;
 			}
 			break;
 		}
 		case (MT_SYNC_SOURCE_TRIG): {
 			if (config_ptr->transport_config.use_gate_start) {
-				transport_play.stopRequest = 1;
+				config_ptr->transport_play.stopRequest = 1;
 			}
 			break;
 		}
 		case (MT_SYNC_SOURCE_INT): {
-			transport_play.stopRequest = 1;
+			config_ptr->transport_play.stopRequest = 1;
 			break;
 		}
 		}
 	} else {
-		transport_play.status = MT_STATUS_STOP;
+		config_ptr->transport_play.status = MT_STATUS_STOP;
 		mudi_transport_reset();
 	}
 
 }
 
 void mudi_transport_pause() {
-	transport_play.status = MT_STATUS_PAUSE;
+	config_ptr->transport_play.status = MT_STATUS_PAUSE;
 }
 
 void mudi_transport_change_bpm(float bpm) {
-	transport_play.bpm = bpm;
+	config_ptr->transport_play.bpm = bpm;
 	mudi_transport_configure_timer();
 }
 
@@ -421,24 +420,24 @@ void mudi_transport_parse_timing_message(uint8_t sender) {
 	}
 	}
 
-	if (process_message && transport_play.playArmed) {
-		transport_play.synchronized = 1;
+	if (process_message && config_ptr->transport_play.playArmed) {
+		config_ptr->transport_play.synchronized = 1;
 
-		if (transport_play.sync_in_msg_counter > 0) {
-			transport_play.ref_ticks += (MT_ENGINE_TPQN / config_ptr->transport_config.sync_in_ppq);
+		if (config_ptr->transport_play.sync_in_msg_counter > 0) {
+			config_ptr->transport_play.ref_ticks += (MT_ENGINE_TPQN / config_ptr->transport_config.sync_in_ppq);
 
-			if (transport_play.sync_in_msg_counter >= (config_ptr->transport_config.sync_in_ppq - 1)) {
-				if (!(transport_play.sync_in_msg_counter % config_ptr->transport_config.sync_in_ppq)) {
+			if (config_ptr->transport_play.sync_in_msg_counter >= (config_ptr->transport_config.sync_in_ppq - 1)) {
+				if (!(config_ptr->transport_play.sync_in_msg_counter % config_ptr->transport_config.sync_in_ppq)) {
 					mudi_transport_evaluate_bpm();
 				}
 			} else {
 				//Start timer with the actual BPM until the first config_ptr->transport_config.sync_in_ppq message arrive
 			}
 		} else {
-			transport_play.sync_in_message_time = chVTGetSystemTimeX();
+			config_ptr->transport_play.sync_in_message_time = chVTGetSystemTimeX();
 		}
 
-		transport_play.sync_in_msg_counter++;
+		config_ptr->transport_play.sync_in_msg_counter++;
 	}
 }
 
@@ -446,18 +445,18 @@ void mudi_transport_evaluate_bpm() {
 	systime_t timestamp = chVTGetSystemTimeX();
 	systime_t sync_in_period;
 
-	if (transport_play.sync_in_message_time <= timestamp) {
-		sync_in_period = (timestamp - transport_play.sync_in_message_time);
+	if (config_ptr->transport_play.sync_in_message_time <= timestamp) {
+		sync_in_period = (timestamp - config_ptr->transport_play.sync_in_message_time);
 	} else {
-		sync_in_period = ((0xFFFFFFFF - transport_play.sync_in_message_time) + transport_play.sync_in_message_time);
+		sync_in_period = ((0xFFFFFFFF - config_ptr->transport_play.sync_in_message_time) + config_ptr->transport_play.sync_in_message_time);
 	}
 
-	transport_play.sync_in_message_time = timestamp;
+	config_ptr->transport_play.sync_in_message_time = timestamp;
 
 	float new_bpm = ((((float) chTimeS2I(60)) / sync_in_period));
 
 	if (new_bpm >= MT_ENGINE_MIN_BPM) {
-		float bpm_delta = new_bpm - transport_play.bpm;
+		float bpm_delta = new_bpm - config_ptr->transport_play.bpm;
 
 		if (fabs(bpm_delta) < 500) {
 			mudi_transport_change_bpm(new_bpm);
@@ -467,18 +466,18 @@ void mudi_transport_evaluate_bpm() {
 
 void mudi_transport_configure_timer() {
 
-	if (transport_play.bpm < MT_ENGINE_MIN_BPM)
-		transport_play.bpm = MT_ENGINE_MIN_BPM;
-	if (transport_play.bpm > MT_ENGINE_MAX_BPM)
-		transport_play.bpm = MT_ENGINE_MAX_BPM;
+	if (config_ptr->transport_play.bpm < MT_ENGINE_MIN_BPM)
+		config_ptr->transport_play.bpm = MT_ENGINE_MIN_BPM;
+	if (config_ptr->transport_play.bpm > MT_ENGINE_MAX_BPM)
+		config_ptr->transport_play.bpm = MT_ENGINE_MAX_BPM;
 
-	transport_play.main_bpm_interval = (transport_engine_timer_cfg.frequency * 60) / (transport_play.bpm * MT_ENGINE_TPQN);
-	transport_play.scaled_bpm_interval = (float) transport_play.main_bpm_interval / config_ptr->transport_config.scale;
+	config_ptr->transport_play.main_bpm_interval = (transport_engine_timer_cfg.frequency * 60) / (config_ptr->transport_play.bpm * MT_ENGINE_TPQN);
+	config_ptr->transport_play.scaled_bpm_interval = (float) config_ptr->transport_play.main_bpm_interval / config_ptr->transport_config.scale;
 
-	if (transport_play.scaled_bpm_interval < MT_ENGINE_MIN_INTERVAL) {
-		transport_play.scaled_bpm_interval = MT_ENGINE_MIN_INTERVAL;
+	if (config_ptr->transport_play.scaled_bpm_interval < MT_ENGINE_MIN_INTERVAL) {
+		config_ptr->transport_play.scaled_bpm_interval = MT_ENGINE_MIN_INTERVAL;
 	}
 
-	gptChangeInterval(config_ptr->transport_config.gptDriver, transport_play.scaled_bpm_interval);
+	gptChangeInterval(config_ptr->transport_config.gptDriver, config_ptr->transport_play.scaled_bpm_interval);
 }
 #endif
