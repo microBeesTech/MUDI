@@ -162,11 +162,13 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 		}
 	} else {
 		if (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_TRIG) {
-			msg.sender = MUDI_TRANSPORT_MODULE_ID;
+			//Ensure Trigger Clock Level is always ZERO
+			/*msg.sender = MUDI_TRANSPORT_MODULE_ID;
 			msg.messageCode = MUDI_MSG_CODE_TRIG_OUT_CLOCK_EVENT;
 			msg.msg_data[0] = 0;
 			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 1);
+			mudi_engine_send_message(&msg, 1);*/
+			palWriteLine(config_ptr->transport_config.sync_out_clock_line, 0);
 		}
 	}
 	chSysUnlockFromISR();
@@ -324,6 +326,9 @@ void mudi_transport_set_taps(uint8_t tap_count) {
 void mudi_transport_start() {
 	mudi_transport_reset();
 	gptStart(config_ptr->transport_config.gptDriver, &transport_engine_timer_cfg);
+	if(config_ptr->transport_play.main_bpm_interval == 0) {
+		config_ptr->transport_play.main_bpm_interval = 1000;
+	}
 	gptStartContinuous(config_ptr->transport_config.gptDriver, config_ptr->transport_play.main_bpm_interval);
 	mudi_transport_configure_timer();
 }

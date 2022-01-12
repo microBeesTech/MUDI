@@ -44,10 +44,8 @@ void _mudi_keybed_broadcast_note_off(uint8_t kNum) {
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
 	msg.msg_data[0] = MIDI_NOTE_OFF;
-	//Notes from Keybed start from 0 (that is the first key index)... we need to apply offset board specific
-	msg.msg_data[1] = kNum + config_ptr->keybed_config.keynum_offset;
-	msg.msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
-	msg.msg_len = 3;
+	msg.msg_data[1] = kNum;
+	msg.msg_len = 2;
 	mudi_engine_send_message(&msg, 1);
 }
 
@@ -60,16 +58,12 @@ void _mudi_keybed_broadcast_note_off(uint8_t kNum) {
 void _mudi_keybed_broadcast_note_on(uint8_t kNum) {
 	mudi_message_t msg;
 
-	//Velocity calculation based on velocity curve setting
-	uint8_t veloc = mudi_utils_US2VelocityByte(chTimeI2US(mudi_keys.key_time[kNum]));
-
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
 	msg.msg_data[0] = MIDI_NOTE_ON;
-	//Notes from Keybed start from 0 (that is the first key index)... we need to apply offset board specific
-	msg.msg_data[1] = kNum + config_ptr->keybed_config.keynum_offset;
-	msg.msg_data[2] = veloc;
-	msg.msg_len = 3;
+	msg.msg_data[1] = kNum;
+	msg.msg_len = 2;
+	msg.time = mudi_keys.key_time[kNum];
 	mudi_engine_send_message(&msg, 1);
 }
 
@@ -81,7 +75,7 @@ void _mudi_keybed_scan_line(uint8_t en_ln) {
 	time_msecs_t key_now = chTimeI2MS(chVTGetSystemTimeX());
 
 	for (uint8_t u = 0; u < config_ptr->keybed_config.num_in_lines; u++) {
-		uint8_t key_num = 31 - (((en_ln / 2) * 8) + u);
+		uint8_t key_num = (MUDI_KEYBOARD_KEYS_NUM - 1) - (((en_ln / 2) * 8) + u);
 
 		if ((en_ln % 2) == 0) {
 			//If there's a zero on this line is a BRK
@@ -142,10 +136,10 @@ gpt_keys_scan_cb, /* Timer callback.*/
 #endif
 
 void mudi_keybed_start() {
-	for (uint8_t y = 0; y < MUDI_KEYBOARD_KEYS_NUM; y++) {
+	/*for (uint8_t y = 0; y < MUDI_KEYBOARD_KEYS_NUM; y++) {
 		mudi_keys.key_state[y] = 0;
 		mudi_keys.key_time[y] = 0;
-	}
+	}*/
 
 #if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	gptStart(config_ptr->keybed_config.gptDriver, &gpt_keys_scan_cfg);

@@ -48,10 +48,8 @@ void _mudi_keybed_broadcast_note_off(uint8_t kNum) {
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
 	msg.msg_data[0] = MIDI_NOTE_OFF;
-	//Notes from Keybed start from 0 (that is the first key index)... we need to apply offset board specific
-	msg.msg_data[1] = kNum + config_ptr->keybed_config.keynum_offset;
-	msg.msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
-	msg.msg_len = 3;
+	msg.msg_data[1] = kNum;
+	msg.msg_len = 2;
 	mudi_engine_send_message(&msg, 1);
 }
 
@@ -64,16 +62,12 @@ void _mudi_keybed_broadcast_note_off(uint8_t kNum) {
 void _mudi_keybed_broadcast_note_on(uint8_t kNum) {
 	mudi_message_t msg;
 
-	//Velocity calculation based on velocity curve setting
-	uint8_t veloc = mudi_utils_US2VelocityByte(chTimeI2US(mudi_keys.key_time[kNum]));
-
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
 	msg.msg_data[0] = MIDI_NOTE_ON;
-	//Notes from Keybed start from 0 (that is the first key index)... we need to apply offset board specific
-	msg.msg_data[1] = kNum + config_ptr->keybed_config.keynum_offset;
-	msg.msg_data[2] = veloc;
-	msg.msg_len = 3;
+	msg.msg_data[1] = kNum;
+	msg.msg_len = 2;
+	msg.time = mudi_keys.key_time[kNum];
 	mudi_engine_send_message(&msg, 1);
 }
 

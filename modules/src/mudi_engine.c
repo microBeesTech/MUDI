@@ -35,10 +35,12 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 			switch (mm->messageCode) {
 			case (MUDI_MSG_CODE_START_BEAT_EVENT): {
 				(*cb_ptr)(mm);
+				mudi_leds_drive_led(SWING_LED_PLAY_NUM, 1);
 				break;
 			}
 			case (MUDI_MSG_CODE_HALF_BEAT_EVENT): {
 				(*cb_ptr)(mm);
+				mudi_leds_drive_led(SWING_LED_PLAY_NUM, 0);
 				break;
 			}
 			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
@@ -72,23 +74,83 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_TRIG_OUT_CLOCK_EVENT): {
-				(*cb_ptr)(mm);
-				uint8_t level = mm->msg_data[0];
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 				if (config_ptr->transport_config.sync_out_enabled) {
-					if (level) {
-						palClearLine(config_ptr->transport_config.sync_out_clock_line);
-					} else {
-						palSetLine(config_ptr->transport_config.sync_out_clock_line);
-					}
+					palWriteLine(config_ptr->transport_config.sync_out_clock_line, mm->msg_data[0]);
 				}
+#endif
+				(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_SYNC_CLOCK_IN_EVENT):
 			case (MUDI_MSG_CODE_SYNC_GATE_IN_EVENT): {
 				break;
 			}
+			case (MUDI_MSG_CODE_KEYBED_EVENT): {
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+				//mudi_leds_toggle_led(SWING_LED_REC_NUM);
+
+				//Notes from Keybed start from 0 (that is the first key index)...
+				//1 - Apply offset board specific
+				//2 - Apply Note Transposition
+				mm->msg_data[1] = mm->msg_data[1] + config_ptr->keybed_config.keynum_offset + config_ptr->note_transposition;
+
+				if(mudi_utils_is_note_on(mm->msg_data[0], 1)) {
+					//Velocity calculation based on velocity curve setting
+					mm->msg_data[2] = mudi_utils_US2VelocityByte(chTimeI2US(mm->time));
+
+					//Clean Held notes if no other key is already pressed
+					if (config_ptr->mudi_play_status.pressed_keys_count == 0) {
+						mudi_engine_play_clean_on_hold_notes();
+					}
+
+					if(!mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID)) {
+						mudi_engine_play_add_note(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID);
+						mudi_engine_play_reorder_arrays();
+					}
+				} else if (mudi_utils_is_note_off(mm->msg_data[0], mm->msg_data[2])) {
+					mm->msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
+
+					mudi_engine_play_remove_note(mm->msg_data[1], MUDI_KEYBED_MODULE_ID);
+				}
+
+				if (config_ptr->transport_play.status != MT_STATUS_PLAY) {
+					mudi_engine_play_update_stats();
+				}
+
+				/*if(config_ptr->mudi_play_status.playing_notes_count > 0) {
+					mudi_leds_drive_led(SWING_LED_OCTP_NUM, 1);
+				} else {
+					mudi_leds_drive_led(SWING_LED_OCTP_NUM, 0);
+				}
+				if(config_ptr->mudi_play_status.pressed_keys_count > 0) {
+					mudi_leds_drive_led(SWING_LED_OCTM_NUM, 1);
+				} else {
+					mudi_leds_drive_led(SWING_LED_OCTM_NUM, 0);
+				}
+				if(config_ptr->mudi_play_status.active_notes_count > 0) {
+					mudi_leds_drive_led(SWING_LED_HOLD_NUM, 1);
+				} else {
+					mudi_leds_drive_led(SWING_LED_HOLD_NUM, 0);
+				}
+
+				if (config_ptr->debug.active) {
+					dbgm.msg_data[0] = 0x70;
+					dbgm.msg_data[1] = config_ptr->mudi_play_status.playing_notes_count;
+					dbgm.msg_data[2] = config_ptr->mudi_play_status.pressed_keys_count;
+					dbgm.msg_data[3] = config_ptr->mudi_play_status.active_notes_count;
+					dbgm.msg_data[4] = config_ptr->mudi_play_status.highest_note;
+					dbgm.msg_len = 5;
+					mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);
+				}*/
+
+				(*cb_ptr)(mm);
+#endif
+				break;
+			}
 			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
 				if (config_ptr->debug.active) {
+					//Sends a Debug message on each Custom message if DEBUG is enabled
 					dbgm.msg_data[0] = 0x70;
 					dbgm.msg_len = 1;
 
@@ -105,33 +167,6 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 					mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);
 				}
 				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_KEYBED_EVENT): {
-#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-				//Note Transposition
-				mm->msg_data[1] = mm->msg_data[1] + config_ptr->note_transposition;
-
-				if(mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
-					//Clean Held notes if no other key is already pressed
-					if (config_ptr->mudi_play_status.pressed_keys_count == 0) {
-						mudi_engine_play_clean_on_hold_notes();
-					}
-
-					if(!mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID)) {
-						mudi_engine_play_add_note(mm->msg_data[1], mm->msg_data[2], MUDI_KEYBED_MODULE_ID);
-						mudi_engine_play_reorder_arrays();
-					}
-				} else if (mudi_utils_is_note_off(mm->msg_data[0], mm->msg_data[2])) {
-					mudi_engine_play_remove_note(mm->msg_data[1], MUDI_KEYBED_MODULE_ID);
-				}
-
-				if (config_ptr->transport_play.status != MT_STATUS_PLAY) {
-					mudi_engine_play_update_stats();
-				}
-
-				(*cb_ptr)(mm);
-#endif
 				break;
 			}
 			}
@@ -168,7 +203,7 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config) {
 	mudi_leds_i2c_init();
 #endif
 #if defined(MUDI_LEDS_USE_SHIFT) && MUDI_LEDS_USE_SHIFT == TRUE
-	mudi_leds_init(config->leds_config.leds_line_CS, config->leds_config.leds_line_SDO, config->leds_config.leds_line_SCLK, config->leds_config.leds_line_OE, config->leds_config.leds_polarity);
+	mudi_leds_init();
 #endif
 #endif
 
@@ -309,22 +344,27 @@ uint8_t mudi_engine_get_midi_ch_for_source(uint8_t sourceID) {
 }
 
 void mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) {
-	config_ptr->mudi_play_status.playing_notes[config_ptr->mudi_play_status.playing_notes_count] = note;
-	config_ptr->mudi_play_status.playing_vel[config_ptr->mudi_play_status.playing_notes_count] = velocity;
+	uint8_t playing_num = config_ptr->mudi_play_status.playing_notes_count;
 
-	config_ptr->mudi_play_status.playing_order[config_ptr->mudi_play_status.playing_notes_count] = mudi_engine_play_get_max_order();
+	config_ptr->mudi_play_status.playing_notes[playing_num] = note;
+	config_ptr->mudi_play_status.playing_vel[playing_num] = velocity;
 
-	config_ptr->mudi_play_status.playing_notes_status[config_ptr->mudi_play_status.playing_notes_count] = KEY_MK_STATE;
-	config_ptr->mudi_play_status.playing_notes_source[config_ptr->mudi_play_status.playing_notes_count] = source;
-	config_ptr->mudi_play_status.playing_notes_offset[config_ptr->mudi_play_status.playing_notes_count] = 0;
+	//config_ptr->mudi_play_status.playing_order[playing_num] = mudi_engine_play_get_max_order();
+	config_ptr->mudi_play_status.playing_order[playing_num] = playing_num;
 
-	config_ptr->mudi_play_status.playing_notes_midi_status[config_ptr->mudi_play_status.playing_notes_count] = MIDI_NOTE_ON;
+	config_ptr->mudi_play_status.playing_notes_status[playing_num] = KEY_MK_STATE;
+	config_ptr->mudi_play_status.playing_notes_source[playing_num] = source;
+	config_ptr->mudi_play_status.playing_notes_offset[playing_num] = 0;
+
+	config_ptr->mudi_play_status.playing_notes_midi_status[playing_num] = MIDI_NOTE_ON;
 	if ((source == MUDI_ENGINE_MODULE_ID) && mudi_utils_is_sequencer_playing_in_transposition_mode()) {
-		config_ptr->mudi_play_status.playing_notes_midi_status[config_ptr->mudi_play_status.playing_notes_count] = MIDI_NOTE_OFF;
+		//Mark the note as OFF because it is driving the Sequencer transposition
+		config_ptr->mudi_play_status.playing_notes_midi_status[playing_num] = MIDI_NOTE_OFF;
 	}
 
 	if ((source == MUDI_ENGINE_MODULE_ID) && mudi_utils_is_arpeggiator_playing()) {
-		config_ptr->mudi_play_status.playing_notes_midi_status[config_ptr->mudi_play_status.playing_notes_count] = MIDI_NOTE_OFF;
+		//Mark the note as OFF because it is driving the Arpeggiator
+		config_ptr->mudi_play_status.playing_notes_midi_status[playing_num] = MIDI_NOTE_OFF;
 	}
 
 	if (config_ptr->mudi_play_status.playing_notes_count < MUDI_KEYBOARD_POLIPHONY) {
@@ -376,6 +416,8 @@ void mudi_engine_play_reorder_arrays() {
 void mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 	uint8_t deleteNoteOrder = -1;
 
+	uint8_t playing_count = config_ptr->mudi_play_status.playing_notes_count;
+
 	for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
 		if (config_ptr->mudi_play_status.playing_notes[y] == (note - config_ptr->mudi_play_status.playing_notes_offset[y])) {
 
@@ -422,7 +464,6 @@ void mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 
 void mudi_engine_play_update_stats() {
 	config_ptr->mudi_play_status.highest_pressed_note = 0;
-
 	config_ptr->mudi_play_status.lowest_note = 255;
 	config_ptr->mudi_play_status.highest_note = 0;
 	config_ptr->mudi_play_status.active_notes_count = 0;

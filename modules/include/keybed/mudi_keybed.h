@@ -27,7 +27,7 @@ typedef struct {
 	/** indicates the BRK, MK or BRK after MK state of each keyboard key **/
 	uint8_t key_state[MUDI_KEYBOARD_KEYS_NUM];
 	/** indicates the time in uS between BRK and MK (when in BRK state indicates the start time **/
-	systime_t key_time[MUDI_KEYBOARD_POLIPHONY];
+	systime_t key_time[MUDI_KEYBOARD_KEYS_NUM];
 } mudi_keybed_t;
 
 void mudi_keybed_init(void);

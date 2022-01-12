@@ -26,6 +26,7 @@ typedef struct {
 	uint8_t messageCode;
 	uint8_t msg_data[MUDI_MAX_SYSEX_DATA_LENGTH];
 	uint16_t msg_len;
+	systime_t time;
 } mudi_message_t;
 
 
