@@ -57,6 +57,9 @@ endif
 ifneq ($(findstring MUDI_USE_CV TRUE,$(MUDICONF)),)
 	MUDISRC += $(MUDILIB)/modules/src/cv/mudi_cv.c
 endif
+ifneq ($(findstring MUDI_USE_SEQUENCER TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/sequencer/mudi_sequencer.c
+endif
 
 # Required include directories
 MUDIINC = $(MUDILIB)/modules/include

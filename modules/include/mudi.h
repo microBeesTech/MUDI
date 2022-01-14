@@ -64,4 +64,7 @@
 #include "cv/mudi_cv.h"
 #endif
 
+#if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
+#include "sequencer/mudi_sequencer.h"
+#endif
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

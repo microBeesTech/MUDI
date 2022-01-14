@@ -21,7 +21,6 @@
 #define MT_SYNC_PPQ_48		48U
 
 //Ticks Per Quarter Note - Represents transport resolution
-#define MT_ENGINE_TPQN				(96*4)
 #define MT_ENGINE_FREQUENCY			1000000U
 #define MT_ENGINE_DEFAULT_BPM		120.0f
 #define MT_ENGINE_MIN_BPM			10.0f

@@ -40,6 +40,9 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 
 			switch (mm->messageCode) {
 			case (MUDI_MSG_CODE_START_BEAT_EVENT): {
+				//TODO inserire ricalcolo del fattore GATE (nel caso di random)
+				//config_ptr->mudi_play_status.gate_ticks;
+
 				(*cb_ptr)(mm);
 				mudi_leds_drive_led(SWING_LED_PLAY_NUM, 1);
 				break;
@@ -50,6 +53,10 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
+#if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
+				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
+				mudi_sequencer_tick(tick_number);
+#endif
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -467,7 +474,10 @@ void mudi_engine_drive_cv(mudi_message_t *mm) {
 		}
 		}
 
-		mudi_cv_set_mod_value(mm->msg_data[2]);
+		//MODULATION
+		if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_VELOCITY) {
+			mudi_cv_set_mod_value(mm->msg_data[2]);
+		}
 	}
 
 	mudi_cv_drive_gate();

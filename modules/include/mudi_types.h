@@ -16,6 +16,7 @@ typedef struct {
 	uint8_t mod_ch;
 
 	uint8_t mod_cv_max_voltage;
+	uint8_t mod_cv_source;
 
 	uint8_t pitch_note_priority;
 	uint8_t pitch_cv_output;
@@ -129,6 +130,28 @@ typedef struct {
 #endif
 } mudi_transport_play_t;
 
+typedef struct
+  __attribute__((packed, aligned(4))) {
+    uint8_t seq_pattern_num;
+    uint8_t seq_length;
+    uint16_t seq_gate_ticks;
+    uint16_t seq_swing_ticks;
+    uint8_t seq_notes[MS_MAX_NUM_SEQUENCE_STEPS * MS_MAX_NUM_SEQUENCE_STEP_NOTES];
+    uint8_t seq_vel[MS_MAX_NUM_SEQUENCE_STEPS * MS_MAX_NUM_SEQUENCE_STEP_NOTES];
+    uint8_t seq_prop[MS_MAX_NUM_SEQUENCE_STEPS * MS_MAX_NUM_SEQUENCE_STEP_NOTES];
+    uint8_t seq_ratchet[MS_MAX_NUM_SEQUENCE_STEPS];
+} mudi_sequence_t;
+
+typedef struct {
+	uint8_t steps;
+	uint8_t next_seq_mode;
+	uint16_t sequence_swing_ticks; //swing percentage * sequencer resolution
+	uint16_t sequence_gate_ticks; //gate percentage * sequencer resolution
+	mudi_sequence_t sequences[MS_MAX_NUM_SEQUENCES];
+	int8_t seq_transposition[MS_MAX_NUM_SEQUENCE_STEPS * MS_MAX_NUM_SEQUENCE_STEP_NOTES];
+
+} mudi_sequencer_config_t;
+
 typedef struct {
 	//count how many notes are currently simoultaneously in NOTE ON status (for CV mainly)
 	//uint8_t active_notes_count;
@@ -163,6 +186,9 @@ typedef struct {
 	/** Stores the order in which the playing notes were pressed **/
 	uint8_t playing_order[MUDI_KEYBOARD_POLIPHONY];
 
+	uint16_t swing_ticks; //swing percentage * sequencer resolution
+	uint16_t gate_ticks; //gate percentage * sequencer resolution
+
 	mudi_play_stats_t stats;
 } mudi_play_status_t;
 
@@ -187,6 +213,9 @@ typedef struct {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 	mudi_transport_config_t transport_config;
 	mudi_transport_play_t transport_play;
+#endif
+#if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
+	mudi_sequencer_config_t sequencer_config;
 #endif
 	uint8_t out_midi_channel; //0-15
 	uint8_t in_midi_channel; //0-15
