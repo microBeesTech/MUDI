@@ -11,7 +11,7 @@
 #define KEY_IDLE_STATE              0U
 #define KEY_BRK_STATE               1U
 #define KEY_MK_STATE                2U  //Key is in MK state - NOTE ON NOT sent
-#define KEY_HOLD_STATE              3U
+#define KEY_ON_HOLD_STATE           3U
 
 #define KEY_STROKE_MAX_TIME_US              400000U
 #define KEY_STROKE_MIN_TIME_US              2500U

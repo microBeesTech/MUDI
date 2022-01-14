@@ -31,12 +31,6 @@ typedef struct {
 	ioline_t gate_12V_line;
 
 	float pb_variation;
-	uint8_t modValue;
-
-	uint16_t highest_note;
-	uint16_t lowest_note;
-	uint16_t last_note;
-	uint16_t active_notes_count;
 
 } mudi_cv_config_t;
 #endif
@@ -136,6 +130,24 @@ typedef struct {
 } mudi_transport_play_t;
 
 typedef struct {
+	//count how many notes are currently simoultaneously in NOTE ON status (for CV mainly)
+	//uint8_t active_notes_count;
+	//count how many notes are currently simoultaneously playing (max 32)... also the Held ones
+	uint8_t playing_notes_count;
+	//count how many keys are pressed
+	//uint8_t pressed_keys_count;
+
+	//indicates the lowest note currently playing
+	uint8_t lowest_note;
+	//indicates the highest note currently playing
+	uint8_t highest_note;
+	//indicates the highest note currently pressed on slim keyboard
+	//uint8_t highest_pressed_note;
+	//indicates the last note played
+	uint8_t last_note;
+} mudi_play_stats_t;
+
+typedef struct {
 	/** Indicates the notes that are currently playing (also hold and transposed notes) **/
 	uint8_t playing_notes[MUDI_KEYBOARD_POLIPHONY];
 	/** Indicates the note offset to use in case of transpose change between note ON/OFF **/
@@ -143,29 +155,15 @@ typedef struct {
 	/** Stores the status of the playing note (pressed, hold) **/
 	uint8_t playing_notes_status[MUDI_KEYBOARD_POLIPHONY];
 	/** Stores the source of the playing note (slim keyboard, MIDI or USB, SEQ/ARP ecc...) **/
-	uint8_t playing_notes_source[MUDI_KEYBOARD_POLIPHONY];
-	/** Stores the MIDI status of the note **/
-	uint8_t playing_notes_midi_status[MUDI_KEYBOARD_POLIPHONY];
+	//uint8_t playing_notes_source[MUDI_KEYBOARD_POLIPHONY];
+	/** Stores info about CV driving of the note... if 1 note drives CV**/
+	//uint8_t playing_notes_cv_status[MUDI_KEYBOARD_POLIPHONY];
 	/** Indicates the velocity number of playing note **/
 	uint8_t playing_vel[MUDI_KEYBOARD_POLIPHONY];
 	/** Stores the order in which the playing notes were pressed **/
 	uint8_t playing_order[MUDI_KEYBOARD_POLIPHONY];
 
-	//count how many notes are currently simoultaneously in NOTE ON status (for CV mainly)
-	uint8_t active_notes_count;
-	//count how many notes are currently simoultaneously playing (max 32)... also the Held ones
-	uint8_t playing_notes_count;
-	//count how many keys are pressed
-	uint8_t pressed_keys_count;
-
-	//indicates the lowest note currently playing
-	uint8_t lowest_note;
-	//indicates the highest note currently playing
-	uint8_t highest_note;
-	//indicates the highest note currently pressed on slim keyboard
-	uint8_t highest_pressed_note;
-	//indicates the last note played
-	uint8_t last_note;
+	mudi_play_stats_t stats;
 } mudi_play_status_t;
 
 typedef struct {

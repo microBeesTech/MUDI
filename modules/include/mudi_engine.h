@@ -15,6 +15,9 @@
 #define ME_KEYBED_FUNCTION_PLAY_NOTES	0U
 #define ME_KEYBED_FUNCTION_TRANSPOSE	1U
 
+#define ME_NOTE_NOT_DRIVES_CV	0U
+#define ME_NOTE_DRIVES_CV		1U
+
 typedef struct {
 	uint8_t status;
 	uint8_t data1;
@@ -38,12 +41,9 @@ void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext);
 void mudi_engine_play_clean_on_hold_notes(void);
 uint8_t mudi_engine_play_contains(uint8_t note, uint8_t velocity, uint8_t source);
 uint8_t mudi_engine_get_midi_ch_for_source(uint8_t sourceID);
-void mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source);
-uint8_t mudi_engine_play_get_max_order(void);
-void mudi_engine_play_reorder_arrays(void);
-void mudi_engine_play_remove_note(uint8_t note, uint8_t source);
-void mudi_engine_play_update_stats(void);
 void mudi_engine_hold_notes(void);
 void mudi_engine_change_transposition(int8_t delta);
+void mudi_engine_play_process_keybed_event(mudi_message_t *mm);
+void mudi_engine_drive_cv(mudi_message_t *mm);
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_ENGINE_H_ */

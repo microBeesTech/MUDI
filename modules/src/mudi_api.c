@@ -35,16 +35,12 @@ void mudi_api_parse_message(uint8_t* data, size_t data_len) {
 						//CV Test
 						if (data_len == 10) {
 							if(data[7] == 0x01) {
-								config_ptr->cv_config.active_notes_count = 1;
-								config_ptr->cv_config.highest_note = data[8];
-								config_ptr->cv_config.last_note = data[8];
-								config_ptr->cv_config.lowest_note = data[8];
-								config_ptr->cv_config.modValue = data[9]; //Use Velocity to drive MOD out
+								config_ptr->mudi_play_status.stats.playing_notes_count = 1;
+								mudi_cv_set_pitch_value(data[8]);
+								mudi_cv_set_mod_value(data[9]); //Use Velocity to drive MOD out
 							} else {
-								config_ptr->cv_config.active_notes_count = 0;
+								config_ptr->mudi_play_status.stats.playing_notes_count = 0;
 							}
-
-							mudi_cv_send();
 
 							mudi_midi_usb_send_sysexclusive(1, &data[5], 1); //send ack
 						}

@@ -40,7 +40,9 @@ extern mudi_config_t *config_ptr;
 
 void mudi_cv_init(void);
 void mudi_cv_start(void);
-void mudi_cv_send(void);
-void mudi_cv_set_mod(uint8_t value);
+//void mudi_cv_send(void);
+void mudi_cv_set_mod_value(uint8_t value);
+void mudi_cv_set_pitch_value(uint8_t value);
+void mudi_cv_drive_gate(void);
 
 #endif /* MUDI_MODULES_INCLUDE_CV_MUDI_CV_H_ */
