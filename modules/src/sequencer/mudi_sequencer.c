@@ -110,8 +110,6 @@ void mudi_sequencer_play_next_step_notes() {
 				MIDI_NOTE_OFF | swing_settings.midi_user_channel, prev_note_number + seq_transposition[h],
 				VELOCITY_ON_NOTE_OFF_VALUE };
 				swing_mm_send_message(&mData[0], 4, 1);*/
-				mudi_leds_drive_led(SWING_LED_REC_NUM, 0);
-
 			}
 		}
 	}
@@ -124,8 +122,6 @@ void mudi_sequencer_play_next_step_notes() {
 				/*uint8_t mData[4] = { SWING_MSG_CODE_SEQ_NOTE_EVENT,
 				MIDI_NOTE_ON | swing_settings.midi_user_channel, config_ptr->sequencer_config.sequences[seq_current_sequence].seq_notes[u] + seq_transposition[u], config_ptr->sequencer_config.sequences[seq_current_sequence].seq_vel[u] };
 				swing_mm_send_message(&mData[0], 4, 1);*/
-				mudi_leds_drive_led(SWING_LED_REC_NUM, 1);
-
 			} else if ((config_ptr->sequencer_config.sequences[seq_current_sequence].seq_prop[u] == SEQ_NOTE_TIE_CONTINUE) || (config_ptr->sequencer_config.sequences[seq_current_sequence].seq_prop[u] == SEQ_NOTE_TIE_END)) {
 				config_ptr->sequencer_config.seq_transposition[u] = seq_transposition_value;
 			}
@@ -151,7 +147,6 @@ void mudi_sequencer_send_step_note_off() {
 						/*uint8_t mData[4] = { SWING_MSG_CODE_SEQ_NOTE_EVENT,
 						MIDI_NOTE_OFF | swing_settings.midi_user_channel, seq_note_number + seq_transposition[u], VELOCITY_ON_NOTE_OFF_VALUE };
 						swing_mm_send_message(&mData[0], 4, 1);*/
-						mudi_leds_drive_led(SWING_LED_REC_NUM, 0);
 
 					}
 				}

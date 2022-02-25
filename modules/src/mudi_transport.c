@@ -209,16 +209,15 @@ static void transport_engine_clockSyncCallBack(void *arg) {
 			palClearLine(config_ptr->transport_config.sync_out_clock_line);
 
 			mudi_transport_parse_timing_message(MUDI_TRIG_MODULE_ID);
-
-			msg.sender = MUDI_TRIG_MODULE_ID;
-			msg.messageCode = MUDI_MSG_CODE_SYNC_CLOCK_IN_EVENT;
-			msg.msg_data[0] = sync_clock_level;
-			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 1);
-
 		} else {
 			palSetLine(config_ptr->transport_config.sync_out_clock_line);
 		}
+
+		msg.sender = MUDI_TRIG_MODULE_ID;
+		msg.messageCode = MUDI_MSG_CODE_SYNC_CLOCK_IN_EVENT;
+		msg.msg_data[0] = sync_clock_level;
+		msg.msg_len = 1;
+		mudi_engine_send_message(&msg, 1);
 	}
 	chSysUnlockFromISR();
 }
@@ -249,12 +248,14 @@ void mudi_transport_init() {
 		}
 	}
 
+	if (config_ptr->transport_config.sync_in_clock_line) {
 #if defined(PAL_USE_CALLBACKS) && PAL_USE_CALLBACKS == TRUE
-	palEnableLineEvent(config_ptr->transport_config.sync_in_clock_line, PAL_EVENT_MODE_BOTH_EDGES);
-	palSetLineCallback(config_ptr->transport_config.sync_in_clock_line, transport_engine_clockSyncCallBack, NULL);
+		palEnableLineEvent(config_ptr->transport_config.sync_in_clock_line, PAL_EVENT_MODE_BOTH_EDGES);
+		palSetLineCallback(config_ptr->transport_config.sync_in_clock_line, transport_engine_clockSyncCallBack, NULL);
 #else
 #error "You must enable PAL_USE_CALLBACKS in halconf.h"
 #endif
+	}
 }
 
 void mudi_transport_reset() {
@@ -272,7 +273,7 @@ void mudi_transport_reset() {
 void mudi_transport_configure(uint8_t sync_source, uint8_t sync_ppq, uint8_t tap_count) {
 	mudi_transport_reset();
 	mudi_transport_set_sync_source(sync_source, sync_ppq);
-	mudi_transport_set_sync_ppq(sync_ppq);
+	mudi_transport_set_sync_ppq(sync_ppq); //Configure SYNC OUT pulses
 	mudi_transport_set_taps(tap_count);
 }
 
@@ -350,9 +351,13 @@ void mudi_transport_play(uint8_t immediate) {
 			break;
 		}
 		case (MT_SYNC_SOURCE_TRIG): {
-			if (config_ptr->transport_config.use_gate_start) {
-				config_ptr->transport_play.playArmed = 1;
-				config_ptr->transport_play.status = MT_STATUS_PLAY;
+			//Exclude the case when transport setting if @1PPS (in this case timer does not start)
+			//and modules are drived externally based on Clock signal
+			if(config_ptr->transport_config.sync_in_ppq > 1) {
+				//if (config_ptr->transport_config.use_gate_start) {
+					config_ptr->transport_play.playArmed = 1;
+					config_ptr->transport_play.status = MT_STATUS_PLAY;
+				//}
 			}
 			break;
 		}
@@ -390,6 +395,11 @@ void mudi_transport_stop(uint8_t safe) {
 	} else {
 		config_ptr->transport_play.status = MT_STATUS_STOP;
 		mudi_transport_reset();
+
+		msg.sender = MUDI_TRANSPORT_MODULE_ID;
+		msg.messageCode = MUDI_MSG_CODE_TRANSPORT_STOP_EVENT;
+		msg.msg_len = 0;
+		mudi_engine_send_message(&msg, 1);
 	}
 
 }

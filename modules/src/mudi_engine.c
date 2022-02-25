@@ -44,12 +44,10 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				//config_ptr->mudi_play_status.gate_ticks;
 
 				(*cb_ptr)(mm);
-				mudi_leds_drive_led(SWING_LED_PLAY_NUM, 1);
 				break;
 			}
 			case (MUDI_MSG_CODE_HALF_BEAT_EVENT): {
 				(*cb_ptr)(mm);
-				mudi_leds_drive_led(SWING_LED_PLAY_NUM, 0);
 				break;
 			}
 			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
@@ -57,6 +55,10 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
 				mudi_sequencer_tick(tick_number);
 #endif
+				(*cb_ptr)(mm);
+				break;
+			}
+			case(MUDI_MSG_CODE_TRANSPORT_STOP_EVENT): {
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -95,8 +97,12 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				break;
 			}
-			case (MUDI_MSG_CODE_SYNC_CLOCK_IN_EVENT):
+			case (MUDI_MSG_CODE_SYNC_CLOCK_IN_EVENT): {
+				(*cb_ptr)(mm);
+				break;
+			}
 			case (MUDI_MSG_CODE_SYNC_GATE_IN_EVENT): {
+				(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_KEYBED_EVENT): {
@@ -204,6 +210,7 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config) {
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	mudi_cv_init();
 #endif
+
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -270,9 +277,11 @@ void mudi_engine_start() {
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	mudi_cv_start();
 #endif
+
 }
 
 void mudi_engine_play_clean_on_hold_notes() {
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	for (int8_t y = 0; y < config_ptr->mudi_play_status.stats.playing_notes_count; y++) {
 		if (config_ptr->mudi_play_status.playing_notes_status[y] == KEY_ON_HOLD_STATE) {
 
@@ -297,11 +306,13 @@ void mudi_engine_play_clean_on_hold_notes() {
 			config_ptr->mudi_play_status.stats.playing_notes_count--;
 		}
 	}
+#endif
 }
 
 uint8_t _mudi_engine_play_contains(uint8_t note, uint8_t velocity, uint8_t source) {
 	uint8_t found = 0;
 
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	for (uint8_t i = 0; i < config_ptr->mudi_play_status.stats.playing_notes_count; i++) {
 		if (config_ptr->mudi_play_status.playing_notes[i] == note) {
 			found = 1;
@@ -314,6 +325,7 @@ uint8_t _mudi_engine_play_contains(uint8_t note, uint8_t velocity, uint8_t sourc
 
 		}
 	}
+#endif
 	return found;
 }
 
@@ -329,7 +341,7 @@ uint8_t mudi_engine_get_midi_ch_for_source(uint8_t sourceID) {
 
 void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) {
 	//TODO gestire il caso in cui si deve inserire una nota che eccede la polifonia configurata per la board
-
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	uint8_t playing_num = config_ptr->mudi_play_status.stats.playing_notes_count;
 
 	config_ptr->mudi_play_status.playing_notes[playing_num] = note;
@@ -339,6 +351,7 @@ void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) 
 	config_ptr->mudi_play_status.playing_notes_offset[playing_num] = 0;
 
 	config_ptr->mudi_play_status.stats.playing_notes_count++;
+#endif
 }
 
 void _mudi_engine_play_reorder_arrays() {
@@ -369,6 +382,7 @@ void _mudi_engine_play_reorder_arrays() {
 }
 
 void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	uint8_t deleteNoteOrder = -1;
 
 	uint8_t playing_count = config_ptr->mudi_play_status.stats.playing_notes_count;
@@ -409,6 +423,7 @@ void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 			}
 		}
 	}
+#endif
 }
 
 void _mudi_engine_play_update_stats(mudi_message_t *mm) {
@@ -442,6 +457,7 @@ void _mudi_engine_play_update_stats(mudi_message_t *mm) {
 }
 
 void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
+#if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 
 	if(mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
 		if(!_mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], mm->sender)) {
@@ -455,9 +471,11 @@ void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
 	}
 
 	_mudi_engine_play_update_stats(mm);
+#endif
 }
 
 void mudi_engine_drive_cv(mudi_message_t *mm) {
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	if(mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
 		switch (config_ptr->cv_config.pitch_note_priority) {
 		case (NOTE_PRIORITY_HIGH): {
@@ -481,4 +499,5 @@ void mudi_engine_drive_cv(mudi_message_t *mm) {
 	}
 
 	mudi_cv_drive_gate();
+#endif
 }

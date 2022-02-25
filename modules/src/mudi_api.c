@@ -8,6 +8,7 @@
 #include "mudi.h"
 
 void (*api_cb_ptr)(uint8_t*, size_t);
+extern mudi_config_t * config_ptr;
 
 void mudi_api_init(void (*ptr)(uint8_t*, size_t)) {
 	api_cb_ptr = ptr;
@@ -32,6 +33,7 @@ void mudi_api_parse_message(uint8_t* data, size_t data_len) {
 						break;
 					}
 					case (0x01): {
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 						//CV Test
 						if (data_len == 10) {
 							if(data[7] == 0x01) {
@@ -44,6 +46,7 @@ void mudi_api_parse_message(uint8_t* data, size_t data_len) {
 
 							mudi_midi_usb_send_sysexclusive(1, &data[5], 1); //send ack
 						}
+#endif
 						break;
 					}
 					}
