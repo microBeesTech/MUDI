@@ -8,13 +8,12 @@
 #include "mudi.h"
 
 static const SerialConfig midi_serial_port_config = { 31250, 0,
-		USART_CR2_STOP1_BITS, 0 };
+USART_CR2_STOP1_BITS, 0 };
 
 midi_serial_play_t msp;
 extern mudi_config_t *config_ptr;
 
-void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
-		uint8_t rsByte);
+void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t rsByte);
 
 static THD_WORKING_AREA(serial_midi_thread_wa, 512 + MUDI_MIDI_USB_SYSEX_MAX_LEN);
 static THD_FUNCTION(serial_midi_thread, arg) {
@@ -25,22 +24,19 @@ static THD_FUNCTION(serial_midi_thread, arg) {
 	uint8_t runningStatusByte = 0;
 
 	while (1) {
-		sdRead(config_ptr->midi_serial_config.serialDriver,
-				&msp.serial_message[0], 1);
+		sdRead(config_ptr->midi_serial_config.serialDriver, &msp.serial_message[0], 1);
 
 		if (msp.serial_message[0] > 127) {
 			isMidiRunningStatus = 0;
 			//Is a STATUS MIDI Message
 			//Manage MIDI Message...
 			runningStatusByte = msp.serial_message[0];
-			mudi_midi_serial_manage_midi_message(isMidiRunningStatus,
-					runningStatusByte);
+			mudi_midi_serial_manage_midi_message(isMidiRunningStatus, runningStatusByte);
 		} else {
 			//MIDI Running Status management...
 			isMidiRunningStatus = 1;
 			//Manage MIDI Message...
-			mudi_midi_serial_manage_midi_message(isMidiRunningStatus,
-					runningStatusByte);
+			mudi_midi_serial_manage_midi_message(isMidiRunningStatus, runningStatusByte);
 		}
 	}
 }
@@ -49,15 +45,13 @@ void mudi_midi_serial_init() {
 }
 
 void mudi_midi_serial_start() {
-	sdStart(config_ptr->midi_serial_config.serialDriver,
-			&midi_serial_port_config);
+	sdStart(config_ptr->midi_serial_config.serialDriver, &midi_serial_port_config);
 
 	chThdCreateStatic(serial_midi_thread_wa, sizeof(serial_midi_thread_wa),
 	NORMALPRIO + 1, serial_midi_thread, NULL);
 }
 
-void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
-		uint8_t runningStatusByte) {
+void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t runningStatusByte) {
 
 	if ((msp.serial_message[0] >> 4) == 0x0F) {
 		mudi_message_t msg;
@@ -74,7 +68,10 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 			break;
 		}
 		case (MIDI_START): {
-			mudi_transport_play(0);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+				mudi_transport_play(0);
+			}
 
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_len = 1;
@@ -82,7 +79,10 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 			break;
 		}
 		case (MIDI_STOP): {
-			mudi_transport_stop(1);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+				mudi_transport_stop(1);
+			}
 
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_len = 1;
@@ -90,7 +90,10 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 			break;
 		}
 		case (MIDI_CONTINUE): {
-			mudi_transport_play(0);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+				mudi_transport_play(0);
+			}
 
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_len = 1;
@@ -98,10 +101,12 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 			break;
 		}
 		case (MIDI_SONG_POSITION): {
-			mudi_transport_stop(1);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+				mudi_transport_stop(1);
+			}
 
-			sdRead(config_ptr->midi_serial_config.serialDriver,
-					&msp.serial_message[1], 2);
+			sdRead(config_ptr->midi_serial_config.serialDriver, &msp.serial_message[1], 2);
 
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_data[1] = msp.serial_message[1];
@@ -115,11 +120,9 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 			break;
 		}
 
-	} else if ((msp.serial_message[0] >> 4) == 0x0C
-			|| (msp.serial_message[0] >> 4) == 0x0D) {
+	} else if ((msp.serial_message[0] >> 4) == 0x0C || (msp.serial_message[0] >> 4) == 0x0D) {
 		//is a Channel Voice or Channel Mode message
-		sdRead(config_ptr->midi_serial_config.serialDriver,
-				&msp.serial_message[1], 1);
+		sdRead(config_ptr->midi_serial_config.serialDriver, &msp.serial_message[1], 1);
 
 		mudi_message_t msg;
 		msg.sender = MUDI_MIDI_SERIAL_MODULE_ID;
@@ -133,11 +136,9 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus,
 	} else {
 		//NOTE ON, NOTE OFF etc...
 		if (!isMidiRunningStatus) {
-			sdRead(config_ptr->midi_serial_config.serialDriver,
-					&msp.serial_message[1], 2);
+			sdRead(config_ptr->midi_serial_config.serialDriver, &msp.serial_message[1], 2);
 		} else {
-			sdRead(config_ptr->midi_serial_config.serialDriver,
-					&msp.serial_message[2], 1);
+			sdRead(config_ptr->midi_serial_config.serialDriver, &msp.serial_message[2], 1);
 			msp.serial_message[1] = msp.serial_message[0];
 			msp.serial_message[0] = runningStatusByte;
 		}

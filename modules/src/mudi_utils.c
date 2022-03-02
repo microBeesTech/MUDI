@@ -35,8 +35,7 @@ uint8_t mudi_utils_get_midi_message_length(uint8_t status) {
 }
 
 uint8_t mudi_utils_is_note_on_or_off(uint8_t status, uint8_t velocity) {
-	if (mudi_utils_is_note_on(status, velocity)
-			|| mudi_utils_is_note_off(status, velocity)) {
+	if (mudi_utils_is_note_on(status, velocity) || mudi_utils_is_note_off(status, velocity)) {
 		return 1;
 	} else {
 		return 0;
@@ -52,8 +51,7 @@ uint8_t mudi_utils_is_note_on(uint8_t status, uint8_t velocity) {
 }
 
 uint8_t mudi_utils_is_note_off(uint8_t status, uint8_t velocity) {
-	if (((status & 0xF0) == MIDI_NOTE_OFF)
-			|| (((status & 0xF0) == MIDI_NOTE_ON) && (velocity == 0))) {
+	if (((status & 0xF0) == MIDI_NOTE_OFF) || (((status & 0xF0) == MIDI_NOTE_ON) && (velocity == 0))) {
 		return 1;
 	} else {
 		return 0;
@@ -62,6 +60,22 @@ uint8_t mudi_utils_is_note_off(uint8_t status, uint8_t velocity) {
 
 uint8_t mudi_utils_is_channel_voice_or_mode_message(uint8_t status) {
 	if ((status & 0xF0) < 0xF0) {
+		return 1;
+	} else {
+		return 0;
+	}
+}
+
+uint8_t mudi_utils_is_control_change_message(uint8_t status) {
+	if ((status & 0xF0) == 0xB0) {
+		return 1;
+	} else {
+		return 0;
+	}
+}
+
+uint8_t mudi_utils_is_for_me(uint8_t status, uint8_t midi_channel) {
+	if ((status & 0x0F) == midi_channel) {
 		return 1;
 	} else {
 		return 0;
@@ -134,22 +148,22 @@ uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm) {
 		uint16_t x = us_tm / 1000;
 
 		//LINEAR (0-4), LOG(5-9), ANTILOG(10-14)
-		uint16_t xpoints[15] = { 0, 25, 100, 130, 400, 0, 34, 115, 150, 400, 0,
-				14, 48, 75, 400 };
-		uint16_t ypoints[15] = { 127, 40, 12, 10, 0, 127, 42, 16, 10, 0, 127,
-				32, 18, 10, 0 };
+		uint16_t xpoints[15] = {0, 25, 100, 130, 400, 0, 34, 115, 150, 400, 0,
+			14, 48, 75, 400};
+		uint16_t ypoints[15] = {127, 40, 12, 10, 0, 127, 42, 16, 10, 0, 127,
+			32, 18, 10, 0};
 
 		uint16_t x1, x2, y1, y2;
 		uint8_t offset = 0;
 
 		switch (config_ptr->keybed_config.velocity_curve) {
-		case (VELOCITY_CURVE_LOG):
+			case (VELOCITY_CURVE_LOG):
 			offset = 5;
 			break;
-		case (VELOCITY_CURVE_ANTILOG):
+			case (VELOCITY_CURVE_ANTILOG):
 			offset = 10;
 			break;
-		default:
+			default:
 			// (VELOCITY_CURVE_LINEAR)
 			offset = 0;
 			break;
@@ -184,21 +198,19 @@ uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm) {
 	return velocity;
 }
 
-char * mudi_utils_number_to_char_array(int number)
-{
-    char *numberArray = calloc(11, sizeof(char));
+char * mudi_utils_number_to_char_array(int number) {
+	char *numberArray = calloc(11, sizeof(char));
 
-    if(number > 0) {
-    	int n = log10(number) + 1;
-        int i;
-        for (i = n-1; i >= 0; --i, number /= 10)
-        {
-            numberArray[i] = (number % 10) + '0';
-        }
-    } else {
-        numberArray[0] = '0';
-    }
-    return numberArray;
+	if (number > 0) {
+		int n = log10(number) + 1;
+		int i;
+		for (i = n - 1; i >= 0; --i, number /= 10) {
+			numberArray[i] = (number % 10) + '0';
+		}
+	} else {
+		numberArray[0] = '0';
+	}
+	return numberArray;
 }
 
 uint8_t mudi_utils_is_sequencer_playing_in_transposition_mode() {

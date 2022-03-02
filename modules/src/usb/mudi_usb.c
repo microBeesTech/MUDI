@@ -9,6 +9,7 @@
 
 mudi_usb_config_t muc;
 static midi_sysex_state_t sysex_state;
+extern mudi_config_t *config_ptr;
 
 static THD_WORKING_AREA(usb_midi_thread_wa, 512 + MUDI_MIDI_USB_SYSEX_MAX_LEN);
 static THD_FUNCTION(usb_midi_thread, arg) {
@@ -267,7 +268,10 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			break;
 		}
 		case (MIDI_START): {
-			mudi_transport_play(0);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_play(0);
+			}
 
 			msg.msg_data[0] = pkt->b[0];
 			msg.msg_len = 1;
@@ -275,7 +279,10 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			break;
 		}
 		case (MIDI_STOP): {
-			mudi_transport_stop(1);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_stop(1);
+			}
 
 			msg.msg_data[0] = pkt->b[0];
 			msg.msg_len = 1;
@@ -283,7 +290,10 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			break;
 		}
 		case (MIDI_CONTINUE): {
-			mudi_transport_play(0);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_play(0);
+			}
 
 			msg.msg_data[0] = pkt->b[0];
 			msg.msg_len = 1;
@@ -291,7 +301,10 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			break;
 		}
 		case (MIDI_SONG_POSITION): {
-			mudi_transport_stop(1);
+			if((config_ptr->transport_config.use_midi_start == 1) &&
+					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_stop(1);
+			}
 
 			msg.msg_data[0] = pkt->b[0];
 			msg.msg_data[1] = pkt->b[1];

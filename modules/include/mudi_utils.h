@@ -20,6 +20,9 @@ uint8_t mudi_utils_is_sysex_message(uint8_t status);
 uint8_t mudi_utils_data_to_sysex(uint8_t *data, uint8_t *sysex, uint8_t len);
 uint8_t mudi_utils_sysex_to_data(uint8_t *sysex, uint8_t *data, uint8_t len);
 
+uint8_t mudi_utils_is_control_change_message(uint8_t status);
+uint8_t mudi_utils_is_for_me(uint8_t status, uint8_t midi_channel);
+
 systime_t mudi_utils_get_time_delta(systime_t start, systime_t end);
 
 uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm);
