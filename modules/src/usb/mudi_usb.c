@@ -40,6 +40,12 @@ void mudi_midi_usb_init(MidiUSBDriver *mdu, USBConfig* uc, MidiUSBConfig* muconf
 	mduObjectInit(muc.midiusbdriver);
 }
 
+void mudi_midi_usb_stop() {
+	//usbDisconnectBus(muc.midiusbcfg->usbp);
+	mduStop(muc.midiusbdriver);
+	usbStop(muc.midiusbcfg->usbp);
+}
+
 void mudi_midi_usb_start() {
 	muc.midiusbdriver->deviceID = SYSEXCL_DEVID;
 
@@ -216,7 +222,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			if (sysex_state.len > 0) //at least 1 byte data
 					{
 				//F0 and F7 not passed
-				mudi_api_parse_message(&(sysex_state.buf[1]), sysex_state.len - 1);
+				mudi_engine_parse_sysex(&(sysex_state.buf[1]), sysex_state.len - 1);
 			}
 		}
 		sysex_state.len = 0;
@@ -225,12 +231,6 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 	case 0x9: {
 		//0x8 3 Note-off
 		//0x9 3 Note-on
-		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_NOTE_MSG_EVENT;
-		msg.msg_data[0] = pkt->b[0];
-		msg.msg_data[1] = pkt->b[1];
-		msg.msg_data[2] = pkt->b[2];
-		msg.msg_len = 3;
-		mudi_engine_send_message(&msg, 0);
 		break;
 	}
 	case 0xA:
@@ -244,80 +244,11 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 	case 0xD:
 		//0xC 2 Program Change
 		//0xD 2 Channel Pressure
-		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT;
-		msg.msg_data[0] = pkt->b[0];
-		msg.msg_data[1] = pkt->b[1];
-		msg.msg_data[2] = 0;
-		msg.msg_len = 3;
-		mudi_engine_send_message(&msg, 0);
 		break;
 	case 0xE:
 		//0xE 3 PitchBend Change
 		break;
 	case 0xF: {
-		msg.sender = MUDI_MIDI_USB_MODULE_ID;
-		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT;
-
-		switch (pkt->b[0]) {
-		case (MIDI_TIMING_CLOCK): {
-			mudi_transport_parse_timing_message(msg.sender);
-
-			msg.msg_data[0] = pkt->b[0];
-			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 0);
-			break;
-		}
-		case (MIDI_START): {
-			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
-				mudi_transport_play(0);
-			}
-
-			msg.msg_data[0] = pkt->b[0];
-			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 0);
-			break;
-		}
-		case (MIDI_STOP): {
-			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
-				mudi_transport_stop(1);
-			}
-
-			msg.msg_data[0] = pkt->b[0];
-			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 0);
-			break;
-		}
-		case (MIDI_CONTINUE): {
-			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
-				mudi_transport_play(0);
-			}
-
-			msg.msg_data[0] = pkt->b[0];
-			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 0);
-			break;
-		}
-		case (MIDI_SONG_POSITION): {
-			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
-				mudi_transport_stop(1);
-			}
-
-			msg.msg_data[0] = pkt->b[0];
-			msg.msg_data[1] = pkt->b[1];
-			msg.msg_data[2] = pkt->b[2];
-			msg.msg_len = 3;
-			mudi_engine_send_message(&msg, 0);
-			break;
-		}
-			break;
-
-		default:
-			break;
-		}
 		break;
 	}
 	}

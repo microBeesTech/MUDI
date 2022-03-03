@@ -53,6 +53,7 @@ typedef struct midi_sysex_state_s {
 
 void mudi_midi_usb_init(MidiUSBDriver *mdu, USBConfig* uc, MidiUSBConfig* muconf);
 void mudi_midi_usb_start(void);
+void mudi_midi_usb_stop(void);
 void mudi_midi_usb_send(mudi_message_t*);
 
 void mudi_midi_usb_MidiSend1(uint8_t port, uint8_t b0);

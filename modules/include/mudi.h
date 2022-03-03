@@ -17,7 +17,6 @@
 #include "mudi_types.h"
 #include "mudi_utils.h"
 #include "mudi_test.h"
-#include "mudi_api.h"
 
 #include "mudi_engine.h"
 

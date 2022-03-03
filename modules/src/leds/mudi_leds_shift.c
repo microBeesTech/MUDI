@@ -19,11 +19,10 @@ uint8_t leds_dimmer_period = 0;
 uint8_t leds_dimmer_counter = 0;
 
 void leds_dimmer_cb(void);
-void led_cb(GPTDriver *gptp);
+void led_cb(void);
 
-void led_cb(GPTDriver *gptp) {
+void led_cb(void) {
 	uint8_t y;
-	(void) gptp;
 
 	time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
 	time_msecs_t delta;

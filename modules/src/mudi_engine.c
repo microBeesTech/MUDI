@@ -20,6 +20,7 @@ static mailbox_t filled_buffers;
 static THD_WORKING_AREA(waProcessMessageThread, 2048);
 
 void (*cb_ptr)(mudi_message_t*);
+void (*sysex_cb_ptr)(uint8_t*, size_t);
 
 void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source);
 void _mudi_engine_play_reorder_arrays(void);
@@ -168,8 +169,13 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 	}
 }
 
-void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config) {
+void mudi_engine_parse_sysex(uint8_t* msg, size_t size) {
+	(*sysex_cb_ptr)(msg, size);
+}
+
+void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void (*sysex_ptr)(uint8_t*, size_t)) {
 	cb_ptr = ptr;
+	sysex_cb_ptr = sysex_ptr;
 	config_ptr = config;
 
 	chMBObjectInit(&filled_buffers, filled_buffers_queue, MUDI_MAILBOX_NUM_BUFFERS);

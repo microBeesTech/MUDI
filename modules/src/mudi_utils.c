@@ -214,6 +214,7 @@ char * mudi_utils_number_to_char_array(int number) {
 }
 
 uint8_t mudi_utils_is_sequencer_playing_in_transposition_mode() {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 
 	uint8_t cond1 = config_ptr->machine_status == ME_MODE_SEQUENCER;
 	uint8_t cond2 = config_ptr->transport_play.status == MT_STATUS_PLAY;
@@ -224,9 +225,13 @@ uint8_t mudi_utils_is_sequencer_playing_in_transposition_mode() {
 	} else {
 		return 0;
 	}
+#else
+	return 0;
+#endif
 }
 
 uint8_t mudi_utils_is_arpeggiator_playing() {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 	uint8_t cond1 = config_ptr->machine_status == ME_MODE_ARPEGGIATOR;
 	uint8_t cond2 = config_ptr->transport_play.status == MT_STATUS_PLAY;
 	if (cond1 && cond2) {
@@ -234,4 +239,7 @@ uint8_t mudi_utils_is_arpeggiator_playing() {
 	} else {
 		return 0;
 	}
+#else
+	return 0;
+#endif
 }
