@@ -17,6 +17,7 @@
 #include "mudi_types.h"
 #include "mudi_utils.h"
 #include "mudi_test.h"
+#include "speck/mudi_speck.h"
 
 #include "mudi_engine.h"
 

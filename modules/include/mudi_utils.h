@@ -31,4 +31,7 @@ char * mudi_utils_number_to_char_array(int number);
 uint8_t mudi_utils_is_sequencer_playing_in_transposition_mode(void);
 uint8_t mudi_utils_is_arpeggiator_playing(void);
 
+int mudi_utils_strtoba(const char* str, void* buf);
+uint32_t mudi_utils_crc32(uint32_t crc, const void* buf, size_t len);
+
 #endif /* MUDI_MODULES_INCLUDE_MUDI_UTILS_H_ */

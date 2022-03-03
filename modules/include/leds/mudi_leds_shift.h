@@ -10,7 +10,7 @@
 
 #include "mudi_leds.h"
 
-void mudi_leds_init();
+void mudi_leds_init(void);
 void mudi_leds_start(void);
 void mudi_leds_drive_led(uint8_t, uint8_t);
 void mudi_leds_restore_led(uint8_t);

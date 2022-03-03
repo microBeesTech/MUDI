@@ -14,7 +14,8 @@ MUDICONF := $(strip $(shell cat $(MUDICONFDIR)/mudiconf.h | egrep -e "\#define")
 
 MUDISRC := 	$(MUDILIB)/modules/src/mudi_engine.c \
 			$(MUDILIB)/modules/src/mudi_utils.c \
-			$(MUDILIB)/modules/src/mudi_test.c
+			$(MUDILIB)/modules/src/mudi_test.c \
+			$(MUDILIB)/modules/src/speck/mudi_speck.c
 
 ifneq ($(findstring MUDI_USE_TRANSPORT TRUE,$(MUDICONF)),)
 	MUDISRC += $(MUDILIB)/modules/src/mudi_transport.c
