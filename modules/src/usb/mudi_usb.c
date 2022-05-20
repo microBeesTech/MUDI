@@ -23,8 +23,9 @@ static THD_FUNCTION(usb_midi_thread, arg) {
 		if (!chnReadTimeout(muc.midiusbdriver, (uint8_t * )&pkt, 4, TIME_INFINITE)) {
 			//USB not active, yuck
 			chThdSleepMilliseconds(10);
+		} else {
+			mudi_midi_usb_receivePacket(&pkt);
 		}
-		mudi_midi_usb_receivePacket(&pkt);
 	}
 }
 
@@ -185,6 +186,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 	int received;
 
 	mudi_message_t msg;
+	msg.sender = MUDI_MIDI_USB_MODULE_ID;
 
 	switch (pkt->type) {
 	case 0x2:
@@ -249,6 +251,62 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		//0xE 3 PitchBend Change
 		break;
 	case 0xF: {
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT;
+
+		switch (pkt->b[0]) {
+		case (MIDI_TIMING_CLOCK): {
+			mudi_transport_parse_timing_message(msg.sender);
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_START): {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_play(0);
+			}
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_STOP): {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_stop(1);
+			}
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_CONTINUE): {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_play(0);
+			}
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		case (MIDI_SONG_POSITION): {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_stop(1);
+			}
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_data[1] = pkt->b[1];
+			msg.msg_data[2] = pkt->b[2];
+			msg.msg_len = 3;
+			mudi_engine_send_message(&msg, 0);
+			break;
+		}
+		default:
+			break;
+		}
 		break;
 	}
 	}
