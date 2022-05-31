@@ -89,10 +89,15 @@ typedef struct {
 #endif
 	ioline_t in_lines[8];
 	ioline_t out_lines[11];
+
+	ioline_t button_out_lines[8];
+
 	ioline_t keyscan_data_line;
 	ioline_t keyscan_clk_line;
 	uint8_t num_in_lines;
 	uint8_t num_out_lines;
+	uint8_t num_button_out_lines;
+	uint8_t num_button_in_lines;
 	uint8_t velocity_curve;
 	uint8_t velocity_noteoff_value;
 	uint8_t keynum_offset;
@@ -223,6 +228,7 @@ typedef struct {
 #endif
 	uint8_t out_midi_channel; //0-15
 	uint8_t in_midi_channel; //0-15
+	uint8_t midi_thru_enabled;
 	int8_t transposition_in_midi_channel; //0-16 if(16) ---> use in_midi_channel
 
 	uint8_t note_transposition;

@@ -75,17 +75,23 @@ void mudi_cv_drive_gate() {
 			break;
 		case (GATE_CV_OUTPUT_V_TRIGGER_12V):
 			//Active HIGH
+			palSetLine(config_ptr->cv_config.gate_0V_line);
 			palClearLine(config_ptr->cv_config.gate_12V_line);
 			break;
 		case (GATE_CV_OUTPUT_V_TRIGGER_5V):
 			//Active HIGH
+			palSetLine(config_ptr->cv_config.gate_0V_line);
 			palClearLine(config_ptr->cv_config.gate_5V_line);
 			break;
 		}
 	} else {
-		palSetLine(config_ptr->cv_config.gate_0V_line);
 		palSetLine(config_ptr->cv_config.gate_5V_line);
 		palSetLine(config_ptr->cv_config.gate_12V_line);
+		if (config_ptr->cv_config.gate_cv_output == GATE_CV_OUTPUT_S_TRIGGER) {
+			palSetLine(config_ptr->cv_config.gate_0V_line);
+		} else {
+			palClearLine(config_ptr->cv_config.gate_0V_line);
+		}
 	}
 }
 

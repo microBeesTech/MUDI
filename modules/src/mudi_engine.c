@@ -27,7 +27,6 @@ void _mudi_engine_play_reorder_arrays(void);
 void _mudi_engine_play_remove_note(uint8_t note, uint8_t source);
 void _mudi_engine_play_update_stats(mudi_message_t *mm);
 
-
 static THD_FUNCTION(ProcessMessageThread, arg) {
 	(void) arg;
 
@@ -59,7 +58,7 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				break;
 			}
-			case(MUDI_MSG_CODE_TRANSPORT_STOP_EVENT): {
+			case (MUDI_MSG_CODE_TRANSPORT_STOP_EVENT): {
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -78,6 +77,28 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT): {
+				switch (mm->sender) {
+				case (MUDI_MIDI_USB_MODULE_ID): {
+					/**
+					 * MIDI timing messages must be routed to MIDI serial OUT
+					 * to enable daisy chaining of instruments when machine is slave to USB
+					 */
+					if (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB) {
+						mudi_midi_serial_send(mm);
+					}
+					break;
+				}
+				case (MUDI_MIDI_SERIAL_MODULE_ID): {
+					/**
+					 * MIDI timing messages must be routed to MIDI serial OUT
+					 * if MIDI THRU is enabled
+					 */
+					if (config_ptr->midi_thru_enabled) {
+						mudi_midi_serial_send(mm);
+					}
+					break;
+				}
+				}
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -453,8 +474,8 @@ void _mudi_engine_play_update_stats(mudi_message_t *mm) {
 		msg.messageCode = MUDI_MSG_CODE_CUSTOM_EVENT;
 		msg.msg_data[0] = MUDI_DGB_MSG_CODE_STATS;
 		msg.msg_len = 1;
-		for(uint8_t i=0; i<sizeof(mudi_play_stats_t); i++) {
-			msg.msg_data[1 + i] = *((uint8_t *)&config_ptr->mudi_play_status.stats + i);
+		for (uint8_t i = 0; i < sizeof(mudi_play_stats_t); i++) {
+			msg.msg_data[1 + i] = *((uint8_t *) &config_ptr->mudi_play_status.stats + i);
 			msg.msg_len++;
 		}
 		mudi_engine_send_message(&msg, 1);
@@ -465,8 +486,8 @@ void _mudi_engine_play_update_stats(mudi_message_t *mm) {
 void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 
-	if(mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
-		if(!_mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], mm->sender)) {
+	if (mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
+		if (!_mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], mm->sender)) {
 			_mudi_engine_play_add_note(mm->msg_data[1], mm->msg_data[2], mm->sender);
 			_mudi_engine_play_reorder_arrays();
 		}
@@ -482,7 +503,7 @@ void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
 
 void mudi_engine_drive_cv(mudi_message_t *mm) {
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
-	if(mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
+	if (mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
 		switch (config_ptr->cv_config.pitch_note_priority) {
 		case (NOTE_PRIORITY_HIGH): {
 			mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.highest_note);

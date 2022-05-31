@@ -10,6 +10,9 @@ void _mudi_keybed_scan_line( uint8_t);
 void _mudi_keybed_broadcast_note_off( uint8_t);
 void _mudi_keybed_broadcast_note_on( uint8_t);
 void _mudi_keybed_reset_state( uint8_t);
+void _mudi_keybed_scan_button_line(uint8_t en_ln);
+
+extern mudi_config_t *config_ptr;
 
 mudi_keybed_t mudi_keys;
 
@@ -114,6 +117,49 @@ void _mudi_keybed_scan_line(uint8_t en_ln) {
 	palSetLine(config_ptr->keybed_config.out_lines[en_ln]);
 }
 
+uint32_t buttons;
+
+void _mudi_keybed_scan_button_line(uint8_t en_ln) {
+	//lines are active LOW
+
+	palClearLine(config_ptr->keybed_config.button_out_lines[en_ln]);
+
+	//Do not comment the line... needed to let the hardware react to line enabling
+	time_msecs_t key_now = chTimeI2MS(chVTGetSystemTimeX());
+
+	for (uint8_t u = 0; u < config_ptr->keybed_config.num_button_in_lines; u++) {
+		uint8_t btn_num = (en_ln * config_ptr->keybed_config.num_button_in_lines) + u;
+
+		if(palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW){
+			buttons |= (1U << btn_num);
+		} else {
+			buttons &= ~(1U << btn_num);
+		}
+	}
+
+	/*for (uint8_t u = 0; u < 4; u++) {
+		uint8_t btn_num = (en_ln * 4) + u;
+		if ((~GPIOD->IDR) & (0x01 << (8 + u))) {
+			sw_buttons.buttons_status_byte |= (1U << btn_num);
+		} else {
+			sw_buttons.buttons_status_byte &= ~(1U << btn_num);
+		}
+
+		if (sw_buttons.buttons_status_byte != sw_buttons.buttons_history_byte) {
+			time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
+			//if ((now - last_btn_interaction_time_ms) > BTN_DEBOUNCE_TIME) {
+				//last_btn_interaction_time_ms = now;
+				sw_buttons.buttons_history_byte = sw_buttons.buttons_status_byte;
+
+				swing_buttons_check_btnI(btn_num, (sw_buttons.buttons_status_byte >> btn_num) & 0x01);
+			//}
+		}
+	}*/
+
+	key_now++;
+	//reset the scan line
+	palSetLine(config_ptr->keybed_config.button_out_lines[en_ln]);
+}
 void _mudi_keybed_reset_state(uint8_t key_num) {
 	mudi_keys.key_state[key_num] = KEY_IDLE_STATE;
 }
@@ -127,6 +173,11 @@ static void gpt_keys_scan_cb(GPTDriver *gptp) {
 	for (uint8_t y = 0; y < config_ptr->keybed_config.num_out_lines; y++) {
 		_mudi_keybed_scan_line(y);
 	}
+
+	/*for (uint8_t y = 0; y < config_ptr->keybed_config.num_button_out_lines; y++) {
+		_mudi_keybed_scan_button_line(y);
+	}*/
+
 	chSysUnlockFromISR();
 }
 

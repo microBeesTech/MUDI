@@ -251,8 +251,10 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		//0xE 3 PitchBend Change
 		break;
 	case 0xF: {
+		msg.sender = MUDI_MIDI_USB_MODULE_ID;
 		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT;
 
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 		switch (pkt->b[0]) {
 		case (MIDI_TIMING_CLOCK): {
 			mudi_transport_parse_timing_message(msg.sender);
@@ -307,6 +309,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		default:
 			break;
 		}
+#endif
 		break;
 	}
 	}

@@ -7,6 +7,8 @@
 
 #include "mudi.h"
 
+extern mudi_config_t *config_ptr;
+
 leds_play_t lp;
 
 static virtual_timer_t led_vt;
@@ -139,7 +141,7 @@ void _mudi_leds_i2c_write(){
 	uint8_t rxbyte = 0;
 	uint8_t txbyte[2];
 
-	for(uint8_t y=0; y<7; y++) {
+	for(uint8_t y=4; y<7; y++) {
 		txbyte[0] = y * 2;
 		if(y < 4) {
 			txbyte[1] = lp.leds_status_low >> (y * 8);
