@@ -9,37 +9,18 @@
 
 //float podu;
 
-/**
- * GATE signal specifications
- *
- * Gate signal must be HIGH for all the time that there's a keypressed.
- *
- * The Voltage level follows the settings variable GATE_CV_OUTPUT
- * and can assume the following values:
- * - S-trig         - Output "Open Collector" (see note below)
- * - V-trig 5V      - Output push pull 5V
- * - V-trig 12V     - Output push pull 12V
- *
- * Instead of providing a high and low voltage output to indicate the pressing
- * and releasing of keys, it uses what is known as an "open collector" output,
- * which basically opens and closes a switch.
- * It requires that the entity that is receiving the signal apply a voltage
- * to the cable, in order to detect the switch opening and closing
- * at the sender's end.
- *
- *
- * PITCH signal specifications
- *
- * PITCH is a PWM signal at 284kHz.
- * Pitch has two options, each with its own keyboard reference settings:
- * - 1 Volt/octave (0-10V)
- *      - 0 volt MIDI note range: C-2 to G8
- * - Hertz per volt (max ~12V)
- *      - 1 volt MIDI note range: C-2 to G8 (1V reference default: C0)
- *
- * MOD signal specifications
- * The MOD output has eight options ranging from 0-12 volts
- */
+int16_t ltable_1[127] = {
+		0, 4450, 8050, 3000, 6500, 1600, 5100, 8600, 3700, 7200, 2070, 5820,
+		670, 4170, 7910, 2760, 6300, 1350, 4840, 8360, 3440, 6930, 1790, 5550,
+		400, 3900, 7630, 2500, 6000, 1070, 4610, 8100, 3210, 6700, 1530, 5260,
+		130, 3630, 7380, 2200, 5630, 770, 4290, 7780, 2870, 6340, 1230, 4980,
+		0, 3340, 7040, 1930, 5420, 530, 4030, 7470, 2600, 6100, 940, 4720,
+		0, 3070, 6790, 1610, 5150, 200, 3900, 7300, 2360, 5900, 740, 4520,
+		0, 2880, 6600, 1450, 4910, 100, 3540, 7090, 2100, 5790, 500, 4290,
+		0, 2590, 6330, 1200, 4700, 10, 3300, 6800, 1900, 5500, 300, 4100,
+		0, 2340, 6090, 900, 4400, 100, 3000, 6500, 1500, 5000, 0, 3600,
+		0, 1960, 5700, 600, 4100, 0, 2700, 0, 3800, 7400, 2200, 5900,
+		0, 2900, 6700, 1600, 6600, 1700, 5300};
 
 void mudi_cv_init() {
 	//podu = PITCH_OCTAVE_DUTY_UNIT;
@@ -95,7 +76,6 @@ void mudi_cv_drive_gate() {
 	}
 }
 
-
 void mudi_cv_set_pitch_value(uint8_t ref_note) {
 
 	pwmcnt_t cv1_duty, cv2_duty;
@@ -129,6 +109,14 @@ void mudi_cv_set_pitch_value(uint8_t ref_note) {
 		}
 		break;
 	}
+	}
+
+	int32_t tuned_duty = cv2_duty + (ltable_1[relative_note]);
+
+	if (tuned_duty >= 0) {
+		cv2_duty = tuned_duty;
+	} else {
+		cv2_duty = 0;
 	}
 
 	if (cv2_duty <= 10000) {
