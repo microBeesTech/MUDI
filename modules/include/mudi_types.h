@@ -101,6 +101,9 @@ typedef struct {
 	uint8_t velocity_curve;
 	uint8_t velocity_noteoff_value;
 	uint8_t keynum_offset;
+
+	uint8_t keybed_function;
+	uint8_t hold;
 } mudi_keybed_config_t;
 #endif
 
@@ -139,6 +142,7 @@ typedef struct {
 #endif
 } mudi_transport_play_t;
 
+#if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
 typedef struct
   __attribute__((packed, aligned(4))) {
     uint8_t seq_pattern_num;
@@ -160,6 +164,7 @@ typedef struct {
 	int8_t seq_transposition[MS_MAX_NUM_SEQUENCE_STEPS * MS_MAX_NUM_SEQUENCE_STEP_NOTES];
 
 } mudi_sequencer_config_t;
+#endif
 
 typedef struct {
 	//count how many notes are currently simoultaneously in NOTE ON status (for CV mainly)
@@ -234,9 +239,7 @@ typedef struct {
 	uint8_t note_transposition;
 
 	uint8_t machine_status;
-	uint8_t keybed_function;
 	uint8_t recording;
-	uint8_t hold;
 
 } mudi_config_t;
 

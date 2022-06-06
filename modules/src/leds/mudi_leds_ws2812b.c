@@ -7,6 +7,8 @@
 
 #include "mudi.h"
 
+extern mudi_config_t *config_ptr;
+
 //#define WS2812_LED_N    32 // Number of LEDs
 
 /* --- PRIVATE CONSTANTS ---------------------------------------------------- */

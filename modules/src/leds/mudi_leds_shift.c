@@ -64,7 +64,7 @@ void leds_dimmer_cb() {
 }
 
 void mudi_leds_init() {
-	config_ptr->leds_config.led_time = chTimeMS2I(25);
+	config_ptr->leds_config.led_time = chTimeMS2I(10);
 
 	if(config_ptr->leds_config.leds_num > MAX_LEDS_NUM) {
 		config_ptr->leds_config.leds_num = MAX_LEDS_NUM;

@@ -233,6 +233,12 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 	case 0x9: {
 		//0x8 3 Note-off
 		//0x9 3 Note-on
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_NOTE_MSG_EVENT;
+		msg.msg_data[0] = pkt->b[0];
+		msg.msg_data[1] = pkt->b[1];
+		msg.msg_data[2] = pkt->b[2];
+		msg.msg_len = 3;
+		mudi_engine_send_message(&msg, 0);
 		break;
 	}
 	case 0xA:
@@ -246,6 +252,13 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 	case 0xD:
 		//0xC 2 Program Change
 		//0xD 2 Channel Pressure
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT;
+
+		msg.msg_data[0] = pkt->b[0];
+		msg.msg_data[1] = pkt->b[1];
+		msg.msg_data[2] = 0;
+		msg.msg_len = 3;
+		mudi_engine_send_message(&msg, 0);
 		break;
 	case 0xE:
 		//0xE 3 PitchBend Change

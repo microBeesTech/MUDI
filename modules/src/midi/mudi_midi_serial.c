@@ -119,7 +119,6 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 			//SYSTEM EXCLUSIVE
 			break;
 		}
-
 	} else if ((msp.serial_message[0] >> 4) == 0x0C || (msp.serial_message[0] >> 4) == 0x0D) {
 		//is a Channel Voice or Channel Mode message
 		sdRead(config_ptr->midi_serial_config.serialDriver, &msp.serial_message[1], 1);

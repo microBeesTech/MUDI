@@ -69,6 +69,14 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT): {
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
+				mudi_midi_serial_send(mm);
+#endif
+
+#if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
+				mudi_midi_usb_send(mm);
+#endif
+
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -80,19 +88,14 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				switch (mm->sender) {
 				case (MUDI_MIDI_USB_MODULE_ID): {
 					/**
-					 * MIDI timing messages must be routed to MIDI serial OUT
-					 * to enable daisy chaining of instruments when machine is slave to USB
+					 * MIDI timing messages must be routed to MIDI serial OUT to enable daisy chaining of instruments
 					 */
-					if (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB) {
+					if (config_ptr->midi_thru_enabled) {
 						mudi_midi_serial_send(mm);
 					}
 					break;
 				}
 				case (MUDI_MIDI_SERIAL_MODULE_ID): {
-					/**
-					 * MIDI timing messages must be routed to MIDI serial OUT
-					 * if MIDI THRU is enabled
-					 */
 					if (config_ptr->midi_thru_enabled) {
 						mudi_midi_serial_send(mm);
 					}
@@ -103,10 +106,16 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT): {
+				if (config_ptr->midi_thru_enabled) {
+					mudi_midi_serial_send(mm);
+				}
 				(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_NOTE_MSG_EVENT): {
+				if (config_ptr->midi_thru_enabled) {
+					mudi_midi_serial_send(mm);
+				}
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -147,9 +156,18 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				//5 - Process keybed event scanning for statistics, hold notes etc...
 				mudi_engine_play_process_keybed_event(mm);
 
-				//6 - If CV module is used... set PITCH, GATE and Modulation values according to configuration
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
+				//6 - If CV module is used... set PITCH, GATE and Modulation values according to configuration
 				mudi_engine_drive_cv(mm);
+#endif
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
+				//7 - if MIDI SERIAL module is used, sends message
+				mudi_midi_serial_send(mm);
+#endif
+
+#if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
+				//8 - if USB module is used, sends message
+				mudi_midi_usb_send(mm);
 #endif
 
 				(*cb_ptr)(mm);
@@ -420,7 +438,7 @@ void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 			//updates note in order to send correct NOTE_OFF event
 			note -= config_ptr->mudi_play_status.playing_notes_offset[y];
 
-			if (config_ptr->hold) {
+			if (config_ptr->keybed_config.hold) {
 				//Don't remove the note... Mark as ON_HOLD
 				config_ptr->mudi_play_status.playing_notes_status[y] = KEY_ON_HOLD_STATE;
 				//}
@@ -480,7 +498,6 @@ void _mudi_engine_play_update_stats(mudi_message_t *mm) {
 		}
 		mudi_engine_send_message(&msg, 1);
 	}
-
 }
 
 void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
