@@ -198,7 +198,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 	case 0x4:
 		// SysEx Start Or Continue
 		if ((pkt->b[0] == 0xF0) && (pkt->b[1] == SYSEXCL_MANUF1) && (pkt->b[2] == SYSEXCL_MANUF2)) //Start
-				{
+		{
 			sysex_state.len = 0;
 		}
 		// else

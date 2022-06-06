@@ -84,6 +84,12 @@ typedef struct {
 
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 typedef struct {
+  uint32_t buttons_status_var;
+  uint32_t buttons_history_var;
+  time_msecs_t last_interaction_time;
+} mudi_keybed_buttons_t;
+
+typedef struct {
 #if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	GPTDriver * gptDriver;
 #endif
@@ -97,14 +103,15 @@ typedef struct {
 	uint8_t num_in_lines;
 	uint8_t num_out_lines;
 	uint8_t num_button_out_lines;
-	uint8_t num_button_in_lines;
 	uint8_t velocity_curve;
 	uint8_t velocity_noteoff_value;
 	uint8_t keynum_offset;
 
 	uint8_t keybed_function;
 	uint8_t hold;
+	mudi_keybed_buttons_t buttons;
 } mudi_keybed_config_t;
+
 #endif
 
 #if defined(MUDI_USE_STORAGE) && MUDI_USE_STORAGE == TRUE

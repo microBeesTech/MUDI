@@ -11,6 +11,7 @@ void _mudi_keybed_broadcast_note_off( uint8_t);
 void _mudi_keybed_broadcast_note_on( uint8_t);
 void _mudi_keybed_reset_state( uint8_t);
 void _mudi_keybed_scan_button_line(uint8_t en_ln);
+void _mudi_keybed_check_btnI(uint8_t btnNum, uint8_t btnValue);
 
 extern mudi_config_t *config_ptr;
 
@@ -24,7 +25,7 @@ void mudi_keybed_init() {
 	 * Keyboard matrix Break/mark lines initialization
 	 */
 	// KB/SW_SCAN_IN
-	for(uint8_t i=0; i<config_ptr->keybed_config.num_in_lines; i++) {
+	for (uint8_t i = 0; i < config_ptr->keybed_config.num_in_lines; i++) {
 		palSetLineMode(config_ptr->keybed_config.in_lines[i], PAL_MODE_INPUT_PULLUP);
 	}
 
@@ -33,8 +34,11 @@ void mudi_keybed_init() {
 	 * Keyboard matrix row enable lines
 	 */
 	// KB_SCAN_OUT
-	for(uint8_t i=0; i<config_ptr->keybed_config.num_out_lines; i++) {
+	for (uint8_t i = 0; i < config_ptr->keybed_config.num_out_lines; i++) {
 		palSetLine(config_ptr->keybed_config.out_lines[i]);
+	}
+	for (uint8_t i = 0; i < config_ptr->keybed_config.num_button_out_lines; i++) {
+		palSetLine(config_ptr->keybed_config.button_out_lines[i]);
 	}
 }
 /**
@@ -82,7 +86,7 @@ void _mudi_keybed_scan_line(uint8_t en_ln) {
 
 		if ((en_ln % 2) == 0) {
 			//If there's a zero on this line is a BRK
-			if(palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW){
+			if (palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW) {
 				if (mudi_keys.key_state[key_num] == KEY_IDLE_STATE) {
 					//Save the BRK arrive time
 					mudi_keys.key_time[key_num] = chVTGetSystemTimeX();
@@ -99,7 +103,7 @@ void _mudi_keybed_scan_line(uint8_t en_ln) {
 			}
 		} else {
 			//If there's a zero on this line is a MK
-			if(palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW){
+			if (palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW) {
 				if ((mudi_keys.key_state[key_num] == KEY_BRK_STATE)) {
 					//calculating elapsed time since BRK
 					systime_t end = chVTGetSystemTimeX();
@@ -117,8 +121,6 @@ void _mudi_keybed_scan_line(uint8_t en_ln) {
 	palSetLine(config_ptr->keybed_config.out_lines[en_ln]);
 }
 
-uint32_t buttons;
-
 void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 	//lines are active LOW
 
@@ -127,39 +129,38 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 	//Do not comment the line... needed to let the hardware react to line enabling
 	time_msecs_t key_now = chTimeI2MS(chVTGetSystemTimeX());
 
-	for (uint8_t u = 0; u < config_ptr->keybed_config.num_button_in_lines; u++) {
-		uint8_t btn_num = (en_ln * config_ptr->keybed_config.num_button_in_lines) + u;
+	for (uint8_t u = 0; u < config_ptr->keybed_config.num_in_lines; u++) {
+		uint8_t btn_num = (en_ln * config_ptr->keybed_config.num_in_lines) + u;
 
-		if(palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW){
-			buttons |= (1U << btn_num);
+		if (palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW) {
+			config_ptr->keybed_config.buttons.buttons_status_var |= (1U << btn_num);
 		} else {
-			buttons &= ~(1U << btn_num);
+			config_ptr->keybed_config.buttons.buttons_status_var &= ~(1U << btn_num);
+		}
+
+		if (config_ptr->keybed_config.buttons.buttons_status_var != config_ptr->keybed_config.buttons.buttons_history_var) {
+			time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
+			config_ptr->keybed_config.buttons.buttons_history_var = config_ptr->keybed_config.buttons.buttons_status_var;
+			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var >> btn_num) & 0x01);
 		}
 	}
-
-	/*for (uint8_t u = 0; u < 4; u++) {
-		uint8_t btn_num = (en_ln * 4) + u;
-		if ((~GPIOD->IDR) & (0x01 << (8 + u))) {
-			sw_buttons.buttons_status_byte |= (1U << btn_num);
-		} else {
-			sw_buttons.buttons_status_byte &= ~(1U << btn_num);
-		}
-
-		if (sw_buttons.buttons_status_byte != sw_buttons.buttons_history_byte) {
-			time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
-			//if ((now - last_btn_interaction_time_ms) > BTN_DEBOUNCE_TIME) {
-				//last_btn_interaction_time_ms = now;
-				sw_buttons.buttons_history_byte = sw_buttons.buttons_status_byte;
-
-				swing_buttons_check_btnI(btn_num, (sw_buttons.buttons_status_byte >> btn_num) & 0x01);
-			//}
-		}
-	}*/
 
 	key_now++;
 	//reset the scan line
 	palSetLine(config_ptr->keybed_config.button_out_lines[en_ln]);
 }
+
+void _mudi_keybed_check_btnI(uint8_t btnNum, uint8_t btnValue) {
+	mudi_message_t msg;
+	msg.sender = MUDI_KEYBED_MODULE_ID;
+	msg.messageCode = MUDI_MSG_CODE_CUSTOM_EVENT;
+	msg.msg_data[0] = MUDI_DGB_MSG_CODE_BUTTON;
+	msg.msg_data[1] = btnNum;
+	msg.msg_data[2] = btnValue;
+	msg.msg_len = 3;
+	mudi_engine_send_message(&msg, 1);
+}
+
 void _mudi_keybed_reset_state(uint8_t key_num) {
 	mudi_keys.key_state[key_num] = KEY_IDLE_STATE;
 }
@@ -174,9 +175,9 @@ static void gpt_keys_scan_cb(GPTDriver *gptp) {
 		_mudi_keybed_scan_line(y);
 	}
 
-	/*for (uint8_t y = 0; y < config_ptr->keybed_config.num_button_out_lines; y++) {
+	for (uint8_t y = 0; y < config_ptr->keybed_config.num_button_out_lines; y++) {
 		_mudi_keybed_scan_button_line(y);
-	}*/
+	}
 
 	chSysUnlockFromISR();
 }
@@ -188,9 +189,9 @@ gpt_keys_scan_cb, /* Timer callback.*/
 
 void mudi_keybed_start() {
 	/*for (uint8_t y = 0; y < MUDI_KEYBOARD_KEYS_NUM; y++) {
-		mudi_keys.key_state[y] = 0;
-		mudi_keys.key_time[y] = 0;
-	}*/
+	 mudi_keys.key_state[y] = 0;
+	 mudi_keys.key_time[y] = 0;
+	 }*/
 
 #if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	gptStart(config_ptr->keybed_config.gptDriver, &gpt_keys_scan_cfg);
