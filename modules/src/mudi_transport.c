@@ -334,6 +334,10 @@ void mudi_transport_start() {
 	mudi_transport_configure_timer();
 }
 
+uint8_t mudi_transport_isPlaying() {
+	return (config_ptr->transport_play.status == MT_STATUS_PLAY);
+}
+
 void mudi_transport_play(uint8_t immediate) {
 	config_ptr->transport_play.stopRequest = 0;
 

@@ -70,4 +70,6 @@ void mudi_transport_parse_timing_message(uint8_t sender);
 void mudi_transport_parse_tap(void);
 void mudi_transport_reset(void);
 
+uint8_t mudi_transport_isPlaying(void);
+
 #endif /* MODULES_TRANSPORT_SYNC_ENGINE_H_ */

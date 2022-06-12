@@ -44,5 +44,6 @@ void mudi_cv_start(void);
 void mudi_cv_set_mod_value(uint8_t value);
 void mudi_cv_set_pitch_value(uint8_t value);
 void mudi_cv_drive_gate(void);
+void mudi_cv_apply_pb_variation(uint16_t pbVariation);
 
 #endif /* MUDI_MODULES_INCLUDE_CV_MUDI_CV_H_ */

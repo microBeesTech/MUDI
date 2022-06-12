@@ -25,14 +25,11 @@ typedef struct {
 
 	uint8_t gate_cv_output;
 
-	uint8_t pitch_bend_range;
+	uint8_t pitch_bend_range; //semitones
 
 	ioline_t gate_0V_line;
 	ioline_t gate_5V_line;
 	ioline_t gate_12V_line;
-
-	float pb_variation;
-
 } mudi_cv_config_t;
 #endif
 

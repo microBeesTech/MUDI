@@ -8,6 +8,10 @@
 #include "mudi.h"
 
 //float podu;
+pwmcnt_t cv1_duty, cv2_duty;
+int16_t relative_note;
+uint8_t refNote_memory;
+float pitchbend_var_in_millivolt;
 
 int16_t ltable_1[127] = {
 		0, 4450, 8050, 3000, 6500, 1600, 5100, 8600, 3700, 7200, 2070, 5820,
@@ -76,11 +80,15 @@ void mudi_cv_drive_gate() {
 	}
 }
 
+void mudi_cv_apply_pb_variation(uint16_t pbVariation){
+	float variation_perc = ((float)pbVariation) / 16384.0f;
+	pitchbend_var_in_millivolt = (1000.0f / 12.0f) * config_ptr->cv_config.pitch_bend_range * variation_perc;
+	mudi_cv_set_pitch_value(refNote_memory);
+}
+
 void mudi_cv_set_pitch_value(uint8_t ref_note) {
-
-	pwmcnt_t cv1_duty, cv2_duty;
-
-	int16_t relative_note = (ref_note - config_ptr->cv_config.zerov_midi_note); //-4
+	refNote_memory = ref_note;
+	relative_note = (ref_note - config_ptr->cv_config.zerov_midi_note); //-4
 	uint8_t u = (relative_note) % 12;
 
 	float output_voltage_mv;
@@ -90,19 +98,19 @@ void mudi_cv_set_pitch_value(uint8_t ref_note) {
 		u = (relative_note) % 12;
 		relative_note = (ref_note - config_ptr->cv_config.onev_midi_note);
 
-		output_voltage_mv = PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note)); //volts per octave value
+		output_voltage_mv = PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note)) + pitchbend_var_in_millivolt; //volts per octave value
 
 		//Vhz = 2^(Voct - 1)
-		output_voltage_mv = powf(2, ((output_voltage_mv / 1000) - 1));
-		cv1_duty = (pwmcnt_t) (output_voltage_mv * 1000);
+		output_voltage_mv = powf(2, ((output_voltage_mv / 1000) - 1)) * 1000;
+		cv1_duty = (pwmcnt_t) (output_voltage_mv);
 		cv2_duty = (pwmcnt_t) (0);
 
 		break;
 	}
 	case (PITCH_CV_OUTPUT_VOLTS_PER_OCTAVE): {
 		if (relative_note >= 0) {
-			cv1_duty = (pwmcnt_t) (PITCH_OCTAVE_DUTY_UNIT * (((float) relative_note) + config_ptr->cv_config.pb_variation));
-			cv2_duty = (pwmcnt_t) (PITCH_NOTE_DUTY_UNIT * (((float) u) + config_ptr->cv_config.pb_variation));
+			cv1_duty = (pwmcnt_t) ((PITCH_OCTAVE_DUTY_UNIT * ((float) relative_note)) + pitchbend_var_in_millivolt);
+			cv2_duty = (pwmcnt_t) (PITCH_NOTE_DUTY_UNIT * ((float) u));
 		} else {
 			cv1_duty = 0;
 			cv2_duty = 0;

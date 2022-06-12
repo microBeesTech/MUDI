@@ -76,6 +76,17 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
 				mudi_midi_usb_send(mm);
 #endif
+#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
+				//If message is Aftertouch check if we have to drive MOD voltage out
+				if ((mm->msg_data[0] == MIDI_CHANNEL_PRESSURE)) {
+					if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_AFTERTOUCH) {
+						mudi_cv_set_mod_value(mm->msg_data[1]);
+					}
+				}
+				if ((mm->msg_data[0] == MIDI_PITCH_BEND)) {
+					mudi_cv_apply_pb_variation((mm->msg_data[2] << 7) | mm->msg_data[1]);
+				}
+#endif
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -99,15 +110,19 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 					/**
 					 * MIDI timing messages must be routed to MIDI serial OUT to enable daisy chaining of instruments
 					 */
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 					if (config_ptr->midi_thru_enabled) {
 						mudi_midi_serial_send(mm);
 					}
+#endif
 					break;
 				}
 				case (MUDI_MIDI_SERIAL_MODULE_ID): {
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 					if (config_ptr->midi_thru_enabled) {
 						mudi_midi_serial_send(mm);
 					}
+#endif
 					break;
 				}
 				}
@@ -115,16 +130,20 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT): {
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 				if (config_ptr->midi_thru_enabled) {
 					mudi_midi_serial_send(mm);
 				}
+#endif
 				(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_NOTE_MSG_EVENT): {
+#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 				if (config_ptr->midi_thru_enabled) {
 					mudi_midi_serial_send(mm);
 				}
+#endif
 				(*cb_ptr)(mm);
 				break;
 			}
