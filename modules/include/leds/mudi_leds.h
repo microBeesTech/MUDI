@@ -16,7 +16,7 @@
 #define LED_STATUS_BLINK_16		            16U
 #define LED_STATUS_BLINK_32		            32U
 
-#define MAX_LEDS_NUM						64U
+#define MAX_LEDS_NUM						128U
 
 #define LEDS_POLARITY_HIGH					0U
 #define LEDS_POLARITY_LOW					1U
@@ -24,6 +24,8 @@
 typedef struct {
 	uint32_t leds_status_low;
 	uint32_t leds_status_high;
+	uint32_t leds_status_low_2;
+	uint32_t leds_status_high_2;
 	uint8_t leds_ticks;
 	uint8_t leds_mode[MAX_LEDS_NUM];
 	uint8_t leds_history_mode[MAX_LEDS_NUM];

@@ -47,7 +47,7 @@ void mudi_leds_ws2812b_init() {
 #if (STM32_DMA_SUPPORTS_DMAMUX == TRUE)
 	dmaSetRequestSource(dma, config_ptr->leds_config.leds_pwmDriver_dma_req_source);
 #endif
-	dmaStreamSetPeripheral(dma, &(PWMD4.tim->CCR[WS2812_TIM_CH_NUM]));
+	dmaStreamSetPeripheral(dma, &(config_ptr->leds_config.leds_pwmDriver->tim->CCR[WS2812_TIM_CH_NUM]));
 	dmaStreamSetMemory0(dma, mudi_leds_ws2812_frame_buffer);
 	dmaStreamSetTransactionSize(dma, WS2812_BIT_N);                    		//WS2812_BIT_N
 

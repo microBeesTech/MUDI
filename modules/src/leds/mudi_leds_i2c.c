@@ -28,7 +28,7 @@ void mudi_leds_i2c_cb(GPTDriver *gptp) {
 		if (lp.leds_mode[y] != LED_STATUS_ON && lp.leds_mode[y] != LED_STATUS_OFF) {
 			delta = 1000 / lp.leds_mode[y];
 			if (now - lp.leds_timing[y] > delta) {
-				if(y < 32) {
+				if (y < 32) {
 					lp.leds_status_low ^= 1U << y;
 				} else {
 					lp.leds_status_high ^= 1U << (y - 32);
@@ -52,6 +52,8 @@ void mudi_leds_i2c_init() {
 	chVTObjectInit(&led_vt);
 	lp.leds_status_low = 0;
 	lp.leds_status_high = 0;
+	lp.leds_status_low_2 = 0;
+	lp.leds_status_high_2 = 0;
 }
 
 void mudi_leds_i2c_start() {
@@ -95,28 +97,50 @@ void mudi_leds_i2c_toggle_led(uint8_t led_num) {
 void mudi_leds_i2c_all_off() {
 	lp.leds_status_low = 0;
 	lp.leds_status_high = 0;
+	lp.leds_status_low_2 = 0;
+	lp.leds_status_high_2 = 0;
 	_mudi_leds_i2c_write();
 }
 
 void mudi_leds_i2c_all_on() {
 	lp.leds_status_low = 0xFFFFFFFF;
 	lp.leds_status_high = 0xFFFFFFFF;
+	lp.leds_status_low_2 = 0xFFFFFFFF;
+	lp.leds_status_high_2 = 0xFFFFFFFF;
 	_mudi_leds_i2c_write();
 }
 
 void mudi_leds_i2c_drive_led(uint8_t led_num, uint8_t led_val) {
-	if(led_num <=51) {
-		if (!led_val) {
-			if(led_num < 32) {
-				lp.leds_status_low = (~(1 << led_num)) & lp.leds_status_low;
+	if (led_num <= MAX_LEDS_NUM) {
+		if (led_num < 64) {
+			//0-63
+			if (!led_val) {
+				if (led_num < 32) {
+					lp.leds_status_low = (~(1 << led_num)) & lp.leds_status_low;
+				} else {
+					lp.leds_status_high = (~(1 << (led_num - 32))) & lp.leds_status_high;
+				}
 			} else {
-				lp.leds_status_high = (~(1 << (led_num - 32))) & lp.leds_status_high;
+				if (led_num < 32) {
+					lp.leds_status_low = (1 << led_num) | lp.leds_status_low;
+				} else {
+					lp.leds_status_high = (1 << (led_num - 32)) | lp.leds_status_high;
+				}
 			}
 		} else {
-			if(led_num < 32) {
-				lp.leds_status_low = (1 << led_num) | lp.leds_status_low;
+			//64-128
+			if (!led_val) {
+				if (led_num < (32 + 64)) {
+					lp.leds_status_low_2 = (~(1 << (led_num - 64))) & lp.leds_status_low_2;
+				} else {
+					lp.leds_status_high_2 = (~(1 << (led_num - (32 + 64)))) & lp.leds_status_high_2;
+				}
 			} else {
-				lp.leds_status_high = (1 << (led_num - 32)) | lp.leds_status_high;
+				if (led_num < (32 + 64)) {
+					lp.leds_status_low_2 = (1 << (led_num - 64)) | lp.leds_status_low_2;
+				} else {
+					lp.leds_status_high_2 = (1 << (led_num - (32 +64))) | lp.leds_status_high_2;
+				}
 			}
 		}
 
@@ -135,18 +159,27 @@ void mudi_leds_i2c_set_brightness(uint8_t lum) {
 	config_ptr->leds_config.leds_brightness = lum;
 }
 
-void _mudi_leds_i2c_write(){
+void _mudi_leds_i2c_write() {
 
 	//msg_t status = MSG_OK;
 	uint8_t rxbyte = 0;
 	uint8_t txbyte[2];
 
-	for(uint8_t y=4; y<7; y++) {
-		txbyte[0] = y * 2;
-		if(y < 4) {
-			txbyte[1] = lp.leds_status_low >> (y * 8);
+	for (uint8_t y = 0; y < 16; y++) {
+		txbyte[0] = y;
+
+		if (y < 8) {
+			if (y < 4) {
+				txbyte[1] = lp.leds_status_low >> (y * 8);
+			} else {
+				txbyte[1] = lp.leds_status_high >> ((y - 4) * 8);
+			}
 		} else {
-			txbyte[1] = lp.leds_status_high >> ((y - 4) * 8);
+			if (y < 12) {
+				txbyte[1] = lp.leds_status_low_2 >> ((y - 8) * 8);
+			} else {
+				txbyte[1] = lp.leds_status_high_2 >> ((y - 12) * 8);
+			}
 		}
 		i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
 	}

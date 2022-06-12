@@ -264,6 +264,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		//0xE 3 PitchBend Change
 		break;
 	case 0xF: {
+		//0xF 1/3 Realtime messages
 		msg.sender = MUDI_MIDI_USB_MODULE_ID;
 		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT;
 
