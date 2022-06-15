@@ -108,10 +108,12 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				switch (mm->sender) {
 				case (MUDI_MIDI_USB_MODULE_ID): {
 					/**
-					 * MIDI timing messages must be routed to MIDI serial OUT to enable daisy chaining of instruments
+					 * MIDI timing messages coming from USB must be routed to MIDI serial OUT
+					 * to enable daisy chaining of instruments on 5 DIN port
+					 * when MIDI thru is enabled and machine is NOT Master
 					 */
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-					if (config_ptr->midi_thru_enabled) {
+					if ((config_ptr->midi_thru_enabled) && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
 						mudi_midi_serial_send(mm);
 					}
 #endif
@@ -119,14 +121,19 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 				}
 				case (MUDI_MIDI_SERIAL_MODULE_ID): {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-					if (config_ptr->midi_thru_enabled) {
+					if ((config_ptr->midi_thru_enabled) && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
 						mudi_midi_serial_send(mm);
 					}
 #endif
 					break;
 				}
 				}
-				(*cb_ptr)(mm);
+
+				if((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB) || (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
+					if (config_ptr->transport_config.use_midi_start) {
+						(*cb_ptr)(mm);
+					}
+				}
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT): {
@@ -550,18 +557,18 @@ void mudi_engine_drive_cv(mudi_message_t *mm) {
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	if (mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
 		switch (config_ptr->cv_config.pitch_note_priority) {
-		case (NOTE_PRIORITY_HIGH): {
-			mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.highest_note);
-			break;
-		}
-		case (NOTE_PRIORITY_LOW): {
-			mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.lowest_note);
-			break;
-		}
-		case (NOTE_PRIORITY_LAST): {
-			mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.last_note);
-			break;
-		}
+			case (NOTE_PRIORITY_HIGH): {
+				mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.highest_note);
+				break;
+			}
+			case (NOTE_PRIORITY_LOW): {
+				mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.lowest_note);
+				break;
+			}
+			case (NOTE_PRIORITY_LAST): {
+				mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.last_note);
+				break;
+			}
 		}
 
 		//MODULATION

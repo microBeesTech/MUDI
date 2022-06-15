@@ -208,6 +208,11 @@ static void transport_engine_clockSyncCallBack(void *arg) {
 		if (sync_clock_level) {
 			palClearLine(config_ptr->transport_config.sync_out_clock_line);
 
+			if (!config_ptr->transport_config.use_gate_start) {
+				if(!mudi_transport_isPlaying()) {
+					mudi_transport_play(0);
+				}
+			}
 			mudi_transport_parse_timing_message(MUDI_TRIG_MODULE_ID);
 		} else {
 			palSetLine(config_ptr->transport_config.sync_out_clock_line);

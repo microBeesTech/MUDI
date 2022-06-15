@@ -69,7 +69,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 		}
 		case (MIDI_START): {
 			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_play(0);
 			}
 
@@ -80,7 +80,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 		}
 		case (MIDI_STOP): {
 			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_stop(1);
 			}
 
@@ -91,7 +91,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 		}
 		case (MIDI_CONTINUE): {
 			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_play(0);
 			}
 
@@ -102,7 +102,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 		}
 		case (MIDI_SONG_POSITION): {
 			if((config_ptr->transport_config.use_midi_start == 1) &&
-					(config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_MIDI)) {
+					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_stop(1);
 			}
 
