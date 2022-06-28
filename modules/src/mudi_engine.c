@@ -113,27 +113,33 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 					 * when MIDI thru is enabled and machine is NOT Master
 					 */
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 					if ((config_ptr->midi_thru_enabled) && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
 						mudi_midi_serial_send(mm);
 					}
+#endif
 #endif
 					break;
 				}
 				case (MUDI_MIDI_SERIAL_MODULE_ID): {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 					if ((config_ptr->midi_thru_enabled) && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
 						mudi_midi_serial_send(mm);
 					}
+#endif
 #endif
 					break;
 				}
 				}
 
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 				if((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB) || (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 					if (config_ptr->transport_config.use_midi_start) {
 						(*cb_ptr)(mm);
 					}
 				}
+#endif
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT): {

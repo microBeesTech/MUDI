@@ -60,14 +60,17 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 
 		switch (msp.serial_message[0]) {
 		case (MIDI_TIMING_CLOCK): {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			mudi_transport_parse_timing_message(msg.sender);
 
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_len = 1;
 			mudi_engine_send_message(&msg, 0);
+#endif
 			break;
 		}
 		case (MIDI_START): {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_play(0);
@@ -76,9 +79,11 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_len = 1;
 			mudi_engine_send_message(&msg, 0);
+#endif
 			break;
 		}
 		case (MIDI_STOP): {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_stop(1);
@@ -87,9 +92,11 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_len = 1;
 			mudi_engine_send_message(&msg, 0);
+#endif
 			break;
 		}
 		case (MIDI_CONTINUE): {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_play(0);
@@ -98,9 +105,11 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 			msg.msg_data[0] = msp.serial_message[0];
 			msg.msg_len = 1;
 			mudi_engine_send_message(&msg, 0);
+#endif
 			break;
 		}
 		case (MIDI_SONG_POSITION): {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
 				mudi_transport_stop(1);
@@ -113,6 +122,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 			msg.msg_data[2] = msp.serial_message[2];
 			msg.msg_len = 3;
 			mudi_engine_send_message(&msg, 0);
+#endif
 			break;
 		}
 		default:

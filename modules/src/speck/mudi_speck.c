@@ -21,7 +21,7 @@ inline static void speck_back(uint32_t* a, uint32_t* b, const uint32_t key) {
   *a = __rol32((key ^ *a) - *b, 8);
 }
 
-void speck_encrypt(uint32_t* out, const uint32_t* in) {
+void mudi_speck_encrypt(uint32_t* out, const uint32_t* in) {
   uint32_t A = in[0];
   uint32_t B = in[1];
   for (int i = 0; i < ROUNDS; i++) {
@@ -31,7 +31,7 @@ void speck_encrypt(uint32_t* out, const uint32_t* in) {
   out[1] = B;
 }
 
-void speck_decrypt(uint32_t* out, const uint32_t* in) {
+void mudi_speck_decrypt(uint32_t* out, const uint32_t* in) {
   uint32_t A = in[0];
   uint32_t B = in[1];
   for (int i = ROUNDS - 1; i >= 0; i--) {
@@ -41,7 +41,7 @@ void speck_decrypt(uint32_t* out, const uint32_t* in) {
   out[1] = B;
 }
 
-void speck_init(void) {
+void mudi_speck_init(void) {
   uint8_t key[16] = {0x00, 0x01, 0x02, 0x03, 0x08, 0x09, 0x0A, 0x0B, 0x10, 0x11, 0x12, 0x13, 0x18, 0x19, 0x1A, 0x1B};
   uint32_t K[4];
   memcpy(K, key, 16);
