@@ -397,6 +397,7 @@ void mudi_transport_stop(uint8_t safe) {
 		}
 	} else {
 		config_ptr->transport_play.status = MT_STATUS_STOP;
+		config_ptr->transport_play.stopRequest = 0;
 		mudi_transport_reset();
 
 		msg.sender = MUDI_TRANSPORT_MODULE_ID;
