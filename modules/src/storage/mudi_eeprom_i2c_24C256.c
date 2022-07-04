@@ -7,11 +7,59 @@
 
 #include "mudi.h"
 
-extern mudi_config_t mudi_config;
+extern mudi_config_t *config_ptr;
 
-uint8_t mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uint16_t readBytesLen) {
+#define OPERATION_READ	0
+#define OPERATION_WRITE	1
+
+uint16_t address;
+uint8_t *buffer;
+uint16_t bytesLen;
+uint8_t eraseMod;
+uint8_t operation;
+
+uint8_t _mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uint16_t numberOfBytes);
+uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode);
+
+/*
+ * Synchronization semaphore.
+ */
+binary_semaphore_t eeprom_bsem;
+
+static THD_WORKING_AREA(eeprom_i2c_thread_wa, 512);
+static THD_FUNCTION(eeprom_i2c_thread, arg) {
+	(void) arg;
+	chRegSetThreadName("eeprom_i2c_thread");
+
+	while (1) {
+		/* Waiting for an interrupt.*/
+		msg_t msg = chBSemWaitTimeout(&eeprom_bsem, TIME_INFINITE);
+
+		i2cAcquireBus(config_ptr->storage_config.storage_i2cDriver);
+
+		if(operation == OPERATION_READ) {
+			_mudi_eeprom_LowLevelRead(address, buffer, bytesLen);
+		} else {
+			_mudi_eeprom_LowLevelWrite(address, buffer, bytesLen, eraseMod);
+		}
+
+		i2cReleaseBus(config_ptr->storage_config.storage_i2cDriver);
+	}
+}
+
+void mudi_eeprom_init(){
+
+}
+
+void mudi_eeprom_start() {
+	chBSemObjectInit(&eeprom_bsem, true);
+	//Starts the i2c thread (with aquire/release bus)
+	chThdCreateStatic(eeprom_i2c_thread_wa, sizeof(eeprom_i2c_thread_wa), NORMALPRIO + 1, eeprom_i2c_thread, NULL);
+}
+
+uint8_t _mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uint16_t readBytesLen) {
 	msg_t status = MSG_OK;
-	sysinterval_t tmo = TIME_MS2I(10);
+	sysinterval_t tmo = TIME_MS2I(20);
 
 	uint8_t readCmdBuffer[2];
 
@@ -41,7 +89,7 @@ uint8_t mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uint
 
 		if ((readAddress + readCounter + toRead) <= MUDI_EEPROM_SIZE_BYTES) {
 			do {
-				status = i2cMasterTransmitTimeout(mudi_config.storage_config.storage_i2cDriver, mudi_config.storage_config.i2cAddress, &readCmdBuffer[0], 2, readBuffer + readCounter, toRead, tmo);
+				status = i2cMasterTransmitTimeout(config_ptr->storage_config.storage_i2cDriver, config_ptr->storage_config.i2cAddress, &readCmdBuffer[0], 2, readBuffer + readCounter, toRead, tmo);
 				if (status != MSG_OK) {
 					chThdSleepMilliseconds(5);
 				}
@@ -62,9 +110,9 @@ uint8_t mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uint
 	return (status == MSG_OK );
 }
 
-uint8_t mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode) {
+uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode) {
 	msg_t status = MSG_OK;
-	sysinterval_t tmo = TIME_MS2I(10);
+	sysinterval_t tmo = TIME_MS2I(20);
 
 	uint8_t writeCmdBuffer[2 + MUDI_EEPROM_PAGE_SIZE];
 	uint16_t writeCounter = 0;
@@ -101,7 +149,7 @@ uint8_t mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, u
 
 		if ((writeAddress + writeCounter + toWrite) <= MUDI_EEPROM_SIZE_BYTES) {
 			do {
-				status = i2cMasterTransmitTimeout(mudi_config.storage_config.storage_i2cDriver, mudi_config.storage_config.i2cAddress, &writeCmdBuffer[0], toWrite + 2, NULL, 0, tmo);
+				status = i2cMasterTransmitTimeout(config_ptr->storage_config.storage_i2cDriver, config_ptr->storage_config.i2cAddress, &writeCmdBuffer[0], toWrite + 2, NULL, 0, tmo);
 				retryCount--;
 			} while ((status != MSG_OK ) && (retryCount > 0));
 		}
@@ -122,3 +170,21 @@ uint8_t mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, u
 	return (status == MSG_OK );
 }
 
+uint8_t mudi_eeprom_safe_read(uint16_t readAddress, uint8_t *readBuffer, uint16_t numberOfBytes) {
+	address = readAddress;
+	buffer = readBuffer;
+	bytesLen = numberOfBytes;
+	operation = OPERATION_READ;
+
+	chBSemSignal(&eeprom_bsem);
+}
+
+uint8_t mudi_eeprom_safe_write(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode) {
+	address = writeAddress;
+	buffer = writeBuffer;
+	bytesLen = writeBytesLen;
+	eraseMod = eraseMode;
+	operation = OPERATION_WRITE;
+
+	chBSemSignal(&eeprom_bsem);
+}

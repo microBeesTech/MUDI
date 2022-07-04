@@ -296,6 +296,9 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	mudi_cv_init();
 #endif
+#if defined(MUDI_USE_STORAGE) && MUDI_STORAGE_USE_24C256 == TRUE
+	mudi_eeprom_init();
+#endif
 
 }
 
@@ -362,6 +365,9 @@ void mudi_engine_start() {
 
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	mudi_cv_start();
+#endif
+#if defined(MUDI_USE_STORAGE) && MUDI_STORAGE_USE_24C256 == TRUE
+	mudi_eeprom_start();
 #endif
 
 }

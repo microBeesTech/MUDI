@@ -9,9 +9,50 @@
 
 extern mudi_config_t *config_ptr;
 
+/*
+ * Synchronization semaphore.
+ */
+binary_semaphore_t leds_bsem;
+
 leds_play_t lp;
 
 static virtual_timer_t led_vt;
+
+static THD_WORKING_AREA(leds_i2c_thread_wa, 512);
+static THD_FUNCTION(leds_i2c_thread, arg) {
+	(void) arg;
+	chRegSetThreadName("leds_i2c_thread");
+
+	uint8_t rxbyte = 0;
+	uint8_t txbyte[2];
+
+	while (1) {
+		/* Waiting for an interrupt.*/
+		msg_t msg = chBSemWaitTimeout(&leds_bsem, TIME_INFINITE);
+
+		i2cAcquireBus(config_ptr->leds_config.leds_i2cDriver);
+
+		for (uint8_t y = 0; y < 16; y++) {
+			txbyte[0] = y;
+
+			if (y < 8) {
+				if (y < 4) {
+					txbyte[1] = lp.leds_status_low >> (y * 8);
+				} else {
+					txbyte[1] = lp.leds_status_high >> ((y - 4) * 8);
+				}
+			} else {
+				if (y < 12) {
+					txbyte[1] = lp.leds_status_low_2 >> ((y - 8) * 8);
+				} else {
+					txbyte[1] = lp.leds_status_high_2 >> ((y - 12) * 8);
+				}
+			}
+			i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
+		}
+		i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
+	}
+}
 
 void _mudi_leds_i2c_write(void);
 
@@ -57,6 +98,8 @@ void mudi_leds_i2c_init() {
 }
 
 void mudi_leds_i2c_start() {
+	chBSemObjectInit(&leds_bsem, true);
+
 	msg_t status = MSG_OK;
 	uint8_t rxbyte = 0;
 	uint8_t txbyte[3];
@@ -75,6 +118,9 @@ void mudi_leds_i2c_start() {
 	if (status == MSG_OK) {
 		mudi_leds_i2c_all_off();
 		//chVTSet(&led_vt, config_ptr->leds_config.led_time, (vtfunc_t) mudi_leds_i2c_cb, NULL);
+
+		//Starts the i2c thread (with aquire/release bus)
+		chThdCreateStatic(leds_i2c_thread_wa, sizeof(leds_i2c_thread_wa), NORMALPRIO + 1, leds_i2c_thread, NULL);
 	}
 }
 
@@ -139,7 +185,7 @@ void mudi_leds_i2c_drive_led(uint8_t led_num, uint8_t led_val) {
 				if (led_num < (32 + 64)) {
 					lp.leds_status_low_2 = (1 << (led_num - 64)) | lp.leds_status_low_2;
 				} else {
-					lp.leds_status_high_2 = (1 << (led_num - (32 +64))) | lp.leds_status_high_2;
+					lp.leds_status_high_2 = (1 << (led_num - (32 + 64))) | lp.leds_status_high_2;
 				}
 			}
 		}
@@ -160,28 +206,5 @@ void mudi_leds_i2c_set_brightness(uint8_t lum) {
 }
 
 void _mudi_leds_i2c_write() {
-
-	//msg_t status = MSG_OK;
-	uint8_t rxbyte = 0;
-	uint8_t txbyte[2];
-
-	for (uint8_t y = 0; y < 16; y++) {
-		txbyte[0] = y;
-
-		if (y < 8) {
-			if (y < 4) {
-				txbyte[1] = lp.leds_status_low >> (y * 8);
-			} else {
-				txbyte[1] = lp.leds_status_high >> ((y - 4) * 8);
-			}
-		} else {
-			if (y < 12) {
-				txbyte[1] = lp.leds_status_low_2 >> ((y - 8) * 8);
-			} else {
-				txbyte[1] = lp.leds_status_high_2 >> ((y - 12) * 8);
-			}
-		}
-		i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, config_ptr->leds_config.leds_i2c_addr, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
-	}
-
+	chBSemSignal(&leds_bsem);
 }
