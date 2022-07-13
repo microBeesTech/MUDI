@@ -60,8 +60,6 @@ typedef struct {
 	uint8_t leds_polarity;
 	uint8_t leds_brightness;
 	uint8_t leds_num;
-	sysinterval_t led_time;
-	uint8_t leds_ws2812b_num;
 #if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
 	PWMDriver * leds_pwmDriver;
 	uint8_t leds_pwmDriver_channel;
@@ -69,7 +67,8 @@ typedef struct {
 #endif
 #if defined(MUDI_LEDS_USE_I2C) && MUDI_LEDS_USE_I2C == TRUE
 	I2CDriver * leds_i2cDriver;
-	uint8_t leds_i2c_addr;
+	uint8_t leds_i2c_addr[8];
+	uint8_t leds_i2c_devices_num;
 #endif
 } mudi_leds_config_t;
 

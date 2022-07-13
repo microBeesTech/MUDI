@@ -45,6 +45,7 @@ void mudi_midi_usb_stop() {
 	//usbDisconnectBus(muc.midiusbcfg->usbp);
 	mduStop(muc.midiusbdriver);
 	usbStop(muc.midiusbcfg->usbp);
+
 }
 
 void mudi_midi_usb_start() {
@@ -53,6 +54,9 @@ void mudi_midi_usb_start() {
 	mduStart(muc.midiusbdriver, muc.midiusbcfg);
 	usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
 
+	chThdSleepMilliseconds(500);
+
+	//usbWakeupHost(muc.midiusbcfg->usbp);
 	chThdCreateStatic(usb_midi_thread_wa, sizeof(usb_midi_thread_wa), NORMALPRIO + 1, usb_midi_thread, NULL);
 }
 

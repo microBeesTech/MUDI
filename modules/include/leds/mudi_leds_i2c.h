@@ -12,11 +12,11 @@
 
 void mudi_leds_i2c_init(void);
 void mudi_leds_i2c_start(void);
-void mudi_leds_i2c_drive_led(uint8_t, uint8_t);
-void mudi_leds_i2c_restore_led(uint8_t);
-void mudi_leds_i2c_toggle_led(uint8_t);
-void mudi_leds_i2c_all_off(void);
-void mudi_leds_i2c_all_on(void);
+void mudi_leds_i2c_drive_led(uint8_t, uint8_t, uint8_t, uint8_t);
+void mudi_leds_i2c_restore_led(uint8_t, uint8_t);
+void mudi_leds_i2c_toggle_led(uint8_t, uint8_t);
+void mudi_leds_i2c_all_off(uint8_t);
+void mudi_leds_i2c_all_on(uint8_t);
 void mudi_leds_i2c_set_brightness(uint8_t brightness);
 
 #endif /* MODULES_LEDS_LEDS_H_ */

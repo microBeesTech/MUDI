@@ -224,7 +224,7 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
 				if (config_ptr->debug.active) {
 					//Sends a Debug message on each Custom message if DEBUG is enabled
-					dbgm.msg_data[0] = 0x70;
+					/*dbgm.msg_data[0] = 0x70;
 					dbgm.msg_len = 1;
 
 					for (uint8_t i = 0; i < mm->msg_len; i++) {
@@ -237,7 +237,7 @@ static THD_FUNCTION(ProcessMessageThread, arg) {
 					uint8_t msg_len_7encoded = mudi_utils_data_to_sysex(msg, &dbgm.msg_data[0], dbgm.msg_len);
 					dbgm.msg_len = msg_len_7encoded;
 
-					mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);
+					mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);*/
 				}
 				(*cb_ptr)(mm);
 				break;
@@ -336,7 +336,6 @@ void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
 void mudi_engine_start() {
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
 	mudi_midi_usb_start();
-	chThdSleepMilliseconds(500);
 #endif
 
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE

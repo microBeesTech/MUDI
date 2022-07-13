@@ -164,10 +164,10 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 		if (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_TRIG) {
 			//Ensure Trigger Clock Level is always ZERO
 			/*msg.sender = MUDI_TRANSPORT_MODULE_ID;
-			msg.messageCode = MUDI_MSG_CODE_TRIG_OUT_CLOCK_EVENT;
-			msg.msg_data[0] = 0;
-			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 1);*/
+			 msg.messageCode = MUDI_MSG_CODE_TRIG_OUT_CLOCK_EVENT;
+			 msg.msg_data[0] = 0;
+			 msg.msg_len = 1;
+			 mudi_engine_send_message(&msg, 1);*/
 			palWriteLine(config_ptr->transport_config.sync_out_clock_line, 0);
 		}
 	}
@@ -267,6 +267,14 @@ void mudi_transport_reset() {
 	config_ptr->transport_play.stopRequest = 0;
 	config_ptr->transport_play.synchronized = 0;
 	config_ptr->transport_play.playArmed = 0;
+
+	/*msg.sender = MUDI_TRANSPORT_MODULE_ID;
+	msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
+	msg.msg_data[0] = MIDI_C_ALL_NOTES_OFF;
+	msg.msg_data[1] = 123;
+	msg.msg_data[2] = 0;
+	msg.msg_len = 3;
+	mudi_engine_send_message(&msg, 1);*/
 }
 
 void mudi_transport_configure(uint8_t sync_source, uint8_t sync_ppq, uint8_t tap_count) {
@@ -326,7 +334,7 @@ void mudi_transport_set_taps(uint8_t tap_count) {
 void mudi_transport_start() {
 	mudi_transport_reset();
 	gptStart(config_ptr->transport_config.gptDriver, &transport_engine_timer_cfg);
-	if(config_ptr->transport_play.main_bpm_interval == 0) {
+	if (config_ptr->transport_play.main_bpm_interval == 0) {
 		config_ptr->transport_play.main_bpm_interval = 1000;
 	}
 	gptStartContinuous(config_ptr->transport_config.gptDriver, config_ptr->transport_play.main_bpm_interval);
@@ -356,10 +364,10 @@ void mudi_transport_play(uint8_t immediate) {
 		case (MT_SYNC_SOURCE_TRIG): {
 			//Exclude the case when transport setting if @1PPS (in this case timer does not start)
 			//and modules are drived externally based on Clock signal
-			if(config_ptr->transport_config.sync_in_ppq > 1) {
+			if (config_ptr->transport_config.sync_in_ppq > 1) {
 				//if (config_ptr->transport_config.use_gate_start) {
-					config_ptr->transport_play.playArmed = 1;
-					config_ptr->transport_play.status = MT_STATUS_PLAY;
+				config_ptr->transport_play.playArmed = 1;
+				config_ptr->transport_play.status = MT_STATUS_PLAY;
 				//}
 			}
 			break;

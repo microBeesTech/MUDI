@@ -10,6 +10,7 @@
 
 #define LED_STATUS_OFF                      0U
 #define LED_STATUS_ON                       1U
+#define LED_STATUS_NO_BLINK		            0U
 #define LED_STATUS_BLINK_2		            2U
 #define LED_STATUS_BLINK_4		            4U
 #define LED_STATUS_BLINK_8		            8U
@@ -22,16 +23,12 @@
 #define LEDS_POLARITY_LOW					1U
 
 typedef struct {
-	uint32_t leds_status_low;
-	uint32_t leds_status_high;
-	uint32_t leds_status_low_2;
-	uint32_t leds_status_high_2;
+	uint8_t leds_status[MAX_LEDS_NUM / 8];
+	uint8_t leds_device_address;
 	uint8_t leds_ticks;
 	uint8_t leds_mode[MAX_LEDS_NUM];
 	uint8_t leds_history_mode[MAX_LEDS_NUM];
 	time_msecs_t leds_timing[MAX_LEDS_NUM];
 } leds_play_t;
-
-
 
 #endif /* MUDI_MODULES_INCLUDE_LEDS_MUDI_LEDS_H_ */
