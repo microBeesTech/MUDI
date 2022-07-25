@@ -131,16 +131,19 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 	for (uint8_t u = 0; u < config_ptr->keybed_config.num_in_lines; u++) {
 		uint8_t btn_num = (en_ln * config_ptr->keybed_config.num_in_lines) + u;
 
-		if (palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW) {
-			config_ptr->keybed_config.buttons.buttons_status_var |= (1U << btn_num);
+		uint8_t btnIndex = btn_num / 8;
+		uint8_t checkLine = palReadLine(config_ptr->keybed_config.in_lines[u]);
+
+		if (checkLine == PAL_LOW) {
+			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] |= (1U << (btn_num % 8));
 		} else {
-			config_ptr->keybed_config.buttons.buttons_status_var &= ~(1U << btn_num);
+			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] &= ~(1U << (btn_num % 8));
 		}
 
-		if (config_ptr->keybed_config.buttons.buttons_status_var != config_ptr->keybed_config.buttons.buttons_history_var) {
+		if (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] != config_ptr->keybed_config.buttons.buttons_history_var[btnIndex]) {
 			time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
-			config_ptr->keybed_config.buttons.buttons_history_var = config_ptr->keybed_config.buttons.buttons_status_var;
-			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var >> btn_num) & 0x01);
+			config_ptr->keybed_config.buttons.buttons_history_var[btnIndex] = config_ptr->keybed_config.buttons.buttons_status_var[btnIndex];
+			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] >> (btn_num % 8)) & 0x01);
 		}
 	}
 
@@ -150,8 +153,8 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 void _mudi_keybed_check_btnI(uint8_t btnNum, uint8_t btnValue) {
 	mudi_message_t msg;
 	msg.sender = MUDI_KEYBED_MODULE_ID;
-	msg.messageCode = MUDI_MSG_CODE_CUSTOM_EVENT;
-	msg.msg_data[0] = MUDI_DGB_MSG_CODE_BUTTON;
+	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
+	msg.msg_data[0] = MIDI_CONTROL_CHANGE;
 	msg.msg_data[1] = btnNum;
 	msg.msg_data[2] = btnValue;
 	msg.msg_len = 3;
@@ -215,6 +218,6 @@ void mudi_keybed_start() {
 
 #if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	gptStart(config_ptr->keybed_config.gptDriver, &gpt_keys_scan_cfg);
-	//gptStartContinuous(config_ptr->keybed_config.gptDriver, 1000); //2kHz
+	gptStartContinuous(config_ptr->keybed_config.gptDriver, 500); //2kHz
 #endif
 }

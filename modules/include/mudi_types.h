@@ -80,8 +80,8 @@ typedef struct {
 
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 typedef struct {
-  uint32_t buttons_status_var;
-  uint32_t buttons_history_var;
+  uint8_t buttons_status_var[24];
+  uint8_t buttons_history_var[24];
   time_msecs_t last_interaction_time;
 } mudi_keybed_buttons_t;
 

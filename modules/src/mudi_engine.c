@@ -27,567 +27,620 @@ void _mudi_engine_play_reorder_arrays(void);
 void _mudi_engine_play_remove_note(uint8_t note, uint8_t source);
 void _mudi_engine_play_update_stats(mudi_message_t *mm);
 
-static THD_FUNCTION(ProcessMessageThread, arg) {
-	(void) arg;
+static THD_FUNCTION( ProcessMessageThread, arg) {
+  (void)arg;
 
-	mudi_message_t *mm;
+  mudi_message_t *mm;
 
-	while (true) {
-		msg_t msg = chMBFetchTimeout(&filled_buffers, (msg_t *) &mm, chTimeMS2I(10));
+  while (true) {
+    msg_t msg = chMBFetchTimeout(&filled_buffers, (msg_t*)&mm, chTimeMS2I(10));
 
-		if (msg == MSG_OK) {
-			mudi_message_t dbgm;
+    if (msg == MSG_OK) {
+      mudi_message_t dbgm;
 
-			switch (mm->messageCode) {
-			case (MUDI_MSG_CODE_START_BEAT_EVENT): {
-				//TODO inserire ricalcolo del fattore GATE (nel caso di random)
-				//config_ptr->mudi_play_status.gate_ticks;
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_HALF_BEAT_EVENT): {
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
+      switch (mm->messageCode) {
+      case (MUDI_MSG_CODE_START_BEAT_EVENT): {
+        //TODO inserire ricalcolo del fattore GATE (nel caso di random)
+        //config_ptr->mudi_play_status.gate_ticks;
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_HALF_BEAT_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
 #if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
 				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
 				mudi_sequencer_tick(tick_number);
 #endif
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_TRANSPORT_STOP_EVENT): {
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_TRIG_IN_CLOCK_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_TRANSPORT_STOP_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_TRIG_IN_CLOCK_EVENT): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-				mudi_transport_parse_timing_message(mm->sender);
+        mudi_transport_parse_timing_message(mm->sender);
 #endif
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT): {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-				mudi_midi_serial_send(mm);
+        mudi_midi_serial_send(mm);
 #endif
 
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
-				mudi_midi_usb_send(mm);
+        mudi_midi_usb_send(mm);
 #endif
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
-				//If message is Aftertouch check if we have to drive MOD voltage out
-				if ((mm->msg_data[0] == MIDI_CHANNEL_PRESSURE)) {
-					if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_AFTERTOUCH) {
-						mudi_cv_set_mod_value(mm->msg_data[1]);
-					}
-				}
-				if ((mm->msg_data[0] == MIDI_PITCH_BEND)) {
-					mudi_cv_apply_pb_variation((mm->msg_data[2] << 7) | mm->msg_data[1]);
-				}
+        //If message is Aftertouch check if we have to drive MOD voltage out
+        if ((mm->msg_data[0] == MIDI_CHANNEL_PRESSURE)) {
+          if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_AFTERTOUCH) {
+            mudi_cv_set_mod_value(mm->msg_data[1]);
+          }
+        }
+        if ((mm->msg_data[0] == MIDI_PITCH_BEND)) {
+          mudi_cv_apply_pb_variation((mm->msg_data[2] << 7) | mm->msg_data[1]);
+        }
 #endif
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_MIDI_OUT_CLOCK_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_MIDI_OUT_CLOCK_EVENT): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-				if (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_INT) {
+        if (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_INT) {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-					mudi_midi_serial_send(mm);
+          mudi_midi_serial_send(mm);
 #endif
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
-					mudi_midi_usb_send(mm);
+          mudi_midi_usb_send(mm);
 #endif
-				}
+        }
 #endif
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT): {
-				switch (mm->sender) {
-				case (MUDI_MIDI_USB_MODULE_ID): {
-					/**
-					 * MIDI timing messages coming from USB must be routed to MIDI serial OUT
-					 * to enable daisy chaining of instruments on 5 DIN port
-					 * when MIDI thru is enabled and machine is NOT Master
-					 */
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT): {
+        switch (mm->sender) {
+        case (MUDI_MIDI_USB_MODULE_ID): {
+          /**
+           * MIDI timing messages coming from USB must be routed to MIDI serial OUT
+           * to enable daisy chaining of instruments on 5 DIN port
+           * when MIDI thru is enabled and machine is NOT Master
+           */
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-					if ((config_ptr->midi_thru_enabled) && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
-						mudi_midi_serial_send(mm);
-					}
+          if ((config_ptr->midi_thru_enabled)
+              && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
+            mudi_midi_serial_send(mm);
+          }
 #endif
 #endif
-					break;
-				}
-				case (MUDI_MIDI_SERIAL_MODULE_ID): {
+          break;
+        }
+        case (MUDI_MIDI_SERIAL_MODULE_ID): {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-					if ((config_ptr->midi_thru_enabled) && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
-						mudi_midi_serial_send(mm);
-					}
+          if ((config_ptr->midi_thru_enabled)
+              && (config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_INT)) {
+            mudi_midi_serial_send(mm);
+          }
 #endif
 #endif
-					break;
-				}
-				}
+          break;
+        }
+        }
 
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-				if((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB) || (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
-					if (config_ptr->transport_config.use_midi_start) {
-						(*cb_ptr)(mm);
-					}
-				}
+        if ((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB)
+            || (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
+          if (config_ptr->transport_config.use_midi_start) {
+            (*cb_ptr)(mm);
+          }
+        }
 #endif
-				break;
-			}
-			case (MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT): {
+        break;
+      }
+      case (MUDI_MSG_CODE_MIDI_IN_CH_VOICE_MODE_MSG_EVENT): {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-				if (config_ptr->midi_thru_enabled) {
-					mudi_midi_serial_send(mm);
-				}
+        if (config_ptr->midi_thru_enabled) {
+          mudi_midi_serial_send(mm);
+        }
 #endif
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_MIDI_IN_NOTE_MSG_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_MIDI_IN_NOTE_MSG_EVENT): {
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-				if (config_ptr->midi_thru_enabled) {
-					mudi_midi_serial_send(mm);
-				}
+        if (config_ptr->midi_thru_enabled) {
+          mudi_midi_serial_send(mm);
+        }
 #endif
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_TRIG_OUT_CLOCK_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_TRIG_OUT_CLOCK_EVENT): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-				if (config_ptr->transport_config.sync_out_enabled) {
-					palWriteLine(config_ptr->transport_config.sync_out_clock_line, mm->msg_data[0]);
-				}
+        if (config_ptr->transport_config.sync_out_enabled) {
+          palWriteLine(config_ptr->transport_config.sync_out_clock_line,
+                       mm->msg_data[0]);
+        }
 #endif
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_SYNC_CLOCK_IN_EVENT): {
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_SYNC_GATE_IN_EVENT): {
-				(*cb_ptr)(mm);
-				break;
-			}
-			case (MUDI_MSG_CODE_KEYBED_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_SYNC_CLOCK_IN_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_SYNC_GATE_IN_EVENT): {
+        (*cb_ptr)(mm);
+        break;
+      }
+      case (MUDI_MSG_CODE_KEYBED_EVENT): {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-				//Notes from Keybed start from 0 (that is the first key index)...
-				//1 - Apply offset board specific
-				mm->msg_data[1] = mm->msg_data[1] + config_ptr->keybed_config.keynum_offset;
 
-				//2 - Apply Note Transposition
-				mm->msg_data[1] = mm->msg_data[1] + config_ptr->note_transposition;
+        if ((mm->msg_data[0] == MIDI_NOTE_ON)
+            || (mm->msg_data[0] == MIDI_NOTE_OFF)) {
+          //Notes from Keybed start from 0 (that is the first key index)...
+          //1 - Apply offset board specific
+          mm->msg_data[1] = mm->msg_data[1]
+              + config_ptr->keybed_config.keynum_offset;
 
-				//3 - Velocity calculation based on velocity curve setting
-				mm->msg_data[2] = mudi_utils_US2VelocityByte(chTimeI2US(mm->time));
+          //2 - Apply Note Transposition
+          mm->msg_data[1] = mm->msg_data[1] + config_ptr->note_transposition;
 
-				//4 - Clean ON HOLD notes if no other key is already pressed
-				if (config_ptr->mudi_play_status.stats.playing_notes_count == 0) {
-					mudi_engine_play_clean_on_hold_notes();
-				}
+          //3 - Velocity calculation based on velocity curve setting
+          mm->msg_data[2] = mudi_utils_US2VelocityByte(chTimeI2US(mm->time));
 
-				//5 - Process keybed event scanning for statistics, hold notes etc...
-				mudi_engine_play_process_keybed_event(mm);
+          //4 - Clean ON HOLD notes if no other key is already pressed
+          if (config_ptr->mudi_play_status.stats.playing_notes_count == 0) {
+            mudi_engine_play_clean_on_hold_notes();
+          }
+
+          //5 - Process keybed event scanning for statistics, hold notes etc...
+          mudi_engine_play_process_keybed_event(mm);
 
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
-				//6 - If CV module is used... set PITCH, GATE and Modulation values according to configuration
-				mudi_engine_drive_cv(mm);
+          //6 - If CV module is used... set PITCH, GATE and Modulation values according to configuration
+          mudi_engine_drive_cv(mm);
 #endif
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-				//7 - if MIDI SERIAL module is used, sends message
-				mudi_midi_serial_send(mm);
+          //7 - if MIDI SERIAL module is used, sends message
+          mudi_midi_serial_send(mm);
 #endif
 
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
-				//8 - if USB module is used, sends message
-				mudi_midi_usb_send(mm);
+          //8 - if USB module is used, sends message
+          mudi_midi_usb_send(mm);
 #endif
-
-				(*cb_ptr)(mm);
+        }
+        (*cb_ptr)(mm);
 #endif
-				break;
-			}
-			case (MUDI_MSG_CODE_NOTE_GENERATOR_EVENT): {
-				//Notes generated byt modules like sequencer, arpeggiator etc...
-				(*cb_ptr)(mm);
-				break;
-			}
+        break;
+      }
+      case (MUDI_MSG_CODE_NOTE_GENERATOR_EVENT): {
+        //Notes generated byt modules like sequencer, arpeggiator etc...
+        (*cb_ptr)(mm);
+        break;
+      }
 
-			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
-				if (config_ptr->debug.active) {
-					//Sends a Debug message on each Custom message if DEBUG is enabled
-					/*dbgm.msg_data[0] = 0x70;
-					dbgm.msg_len = 1;
+      case (MUDI_MSG_CODE_CUSTOM_EVENT): {
+        if (config_ptr->debug.active) {
+          //Sends a Debug message on each Custom message if DEBUG is enabled
+          /*dbgm.msg_data[0] = 0x70;
+           dbgm.msg_len = 1;
 
-					for (uint8_t i = 0; i < mm->msg_len; i++) {
-						dbgm.msg_data[i + 1] = mm->msg_data[i];
-						dbgm.msg_len++;
-					}
+           for (uint8_t i = 0; i < mm->msg_len; i++) {
+           dbgm.msg_data[i + 1] = mm->msg_data[i];
+           dbgm.msg_len++;
+           }
 
-					uint8_t msg[100];
-					memcpy(&msg[0], &dbgm.msg_data[0], dbgm.msg_len);
-					uint8_t msg_len_7encoded = mudi_utils_data_to_sysex(msg, &dbgm.msg_data[0], dbgm.msg_len);
-					dbgm.msg_len = msg_len_7encoded;
+           uint8_t msg[100];
+           memcpy(&msg[0], &dbgm.msg_data[0], dbgm.msg_len);
+           uint8_t msg_len_7encoded = mudi_utils_data_to_sysex(msg, &dbgm.msg_data[0], dbgm.msg_len);
+           dbgm.msg_len = msg_len_7encoded;
 
-					mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);*/
-				}
-				(*cb_ptr)(mm);
-				break;
-			}
-			}
+           mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);*/
+        }
+        (*cb_ptr)(mm);
+        break;
+      }
+      }
 
-			(void) chMBPostTimeout(&free_buffers, (msg_t) mm, TIME_IMMEDIATE);
-		}
-	}
+      (void)chMBPostTimeout(&free_buffers, (msg_t)mm, TIME_IMMEDIATE);
+    }
+  }
 }
 
-void mudi_engine_parse_sysex(uint8_t* msg, size_t size) {
-	(*sysex_cb_ptr)(msg, size);
+void mudi_engine_parse_sysex(uint8_t *msg, size_t size) {
+  (*sysex_cb_ptr)(msg, size);
 }
 
-void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void (*sysex_ptr)(uint8_t*, size_t)) {
-	cb_ptr = ptr;
-	sysex_cb_ptr = sysex_ptr;
-	config_ptr = config;
+void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config,
+                      void (*sysex_ptr)(uint8_t*, size_t)) {
+  cb_ptr = ptr;
+  sysex_cb_ptr = sysex_ptr;
+  config_ptr = config;
 
-	chMBObjectInit(&filled_buffers, filled_buffers_queue, MUDI_MAILBOX_NUM_BUFFERS);
-	chMBObjectInit(&free_buffers, free_buffers_queue, MUDI_MAILBOX_NUM_BUFFERS);
+  chMBObjectInit(&filled_buffers, filled_buffers_queue,
+                 MUDI_MAILBOX_NUM_BUFFERS);
+  chMBObjectInit(&free_buffers, free_buffers_queue, MUDI_MAILBOX_NUM_BUFFERS);
 
-	for (uint8_t i = 0; i < MUDI_MAILBOX_NUM_BUFFERS; i++) {
-		(void) chMBPostTimeout(&free_buffers, (msg_t) &buffers[i], TIME_IMMEDIATE);
-	}
+  for (uint8_t i = 0; i < MUDI_MAILBOX_NUM_BUFFERS; i++) {
+    (void)chMBPostTimeout(&free_buffers, (msg_t)&buffers[i], TIME_IMMEDIATE);
+  }
 
-	chThdCreateStatic(waProcessMessageThread, sizeof(waProcessMessageThread), NORMALPRIO + 5, ProcessMessageThread, NULL);
+  chThdCreateStatic(waProcessMessageThread, sizeof(waProcessMessageThread),
+                    NORMALPRIO + 5, ProcessMessageThread, NULL);
 
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-	mudi_transport_init();
-	mudi_transport_configure(config->transport_config.sync_source, config->transport_config.sync_out_ppq, config->transport_config.tap_messages);
-	mudi_transport_set_scale(config->transport_config.scale);
+  mudi_transport_init();
+  mudi_transport_configure(config->transport_config.sync_source,
+                           config->transport_config.sync_out_ppq,
+                           config->transport_config.tap_messages);
+  mudi_transport_set_scale(config->transport_config.scale);
 #endif
 
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 #if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
-	mudi_leds_ws2812b_init();
+  mudi_leds_ws2812b_init();
 #endif
 #if defined(MUDI_LEDS_USE_I2C) && MUDI_LEDS_USE_I2C == TRUE
-	mudi_leds_i2c_init();
+  mudi_leds_i2c_init();
 #endif
 #if defined(MUDI_LEDS_USE_SHIFT) && MUDI_LEDS_USE_SHIFT == TRUE
-	mudi_leds_init();
+  mudi_leds_init();
 #endif
 #endif
 
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-	mudi_midi_serial_init();
+  mudi_midi_serial_init();
 #endif
 
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-	mudi_keybed_init();
+  mudi_keybed_init();
 #endif
 
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
-	mudi_cv_init();
+  mudi_cv_init();
 #endif
 #if defined(MUDI_USE_STORAGE) && MUDI_STORAGE_USE_24C256 == TRUE
-	mudi_eeprom_init();
+  mudi_eeprom_init();
 #endif
 
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
-	mudi_message_t *mmm;
-	msg_t fr;
+  mudi_message_t *mmm;
+  msg_t fr;
 
-	if (interruptContext) {
-		fr = chMBFetchI(&free_buffers, (msg_t *) &mmm);
-	} else {
-		fr = chMBFetchTimeout(&free_buffers, (msg_t *) &mmm,
-		TIME_IMMEDIATE);
-	}
+  if (interruptContext) {
+    fr = chMBFetchI(&free_buffers, (msg_t*)&mmm);
+  }
+  else {
+    fr = chMBFetchTimeout(&free_buffers, (msg_t*)&mmm, TIME_IMMEDIATE);
+  }
 
-	if (fr == MSG_OK) {
-		memcpy(mmm, mm, sizeof(mudi_message_t));
+  if (fr == MSG_OK) {
+    memcpy(mmm, mm, sizeof(mudi_message_t));
 
-		if (interruptContext) {
-			(void) chMBPostI(&filled_buffers, (msg_t) mmm);
-		} else {
-			(void) chMBPostTimeout(&filled_buffers, (msg_t) mmm,
-			TIME_IMMEDIATE);
-		}
-	} else if (fr == MSG_RESET) {
-		//Reset
-		config_ptr->debug.mailboxes_reset_cnt++;
-	} else {
-		//Mailbox full
-		config_ptr->debug.mailboxes_full_cnt++;
-	}
+    if (interruptContext) {
+      (void)chMBPostI(&filled_buffers, (msg_t)mmm);
+    }
+    else {
+      (void)chMBPostTimeout(&filled_buffers, (msg_t)mmm, TIME_IMMEDIATE);
+    }
+  }
+  else if (fr == MSG_RESET) {
+    //Reset
+    config_ptr->debug.mailboxes_reset_cnt++;
+  }
+  else {
+    //Mailbox full
+    config_ptr->debug.mailboxes_full_cnt++;
+  }
 
-	config_ptr->debug.mailboxes_free_cnt = chMBGetFreeCountI(&free_buffers);
+  config_ptr->debug.mailboxes_free_cnt = chMBGetFreeCountI(&free_buffers);
 }
 
 void mudi_engine_start() {
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
-	mudi_midi_usb_start();
+  mudi_midi_usb_start();
 #endif
 
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 #if defined(MUDI_LEDS_USE_SHIFT) && MUDI_LEDS_USE_SHIFT == TRUE
-	mudi_leds_start();
+  mudi_leds_start();
 #endif
 #if defined(MUDI_LEDS_USE_I2C) && MUDI_LEDS_USE_I2C == TRUE
-	mudi_leds_i2c_start();
+  mudi_leds_i2c_start();
 #endif
 #if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
-	mudi_leds_ws2812b_start();
+  mudi_leds_ws2812b_start();
 #endif
 #endif
 
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-	mudi_transport_start();
+  mudi_transport_start();
 #endif
 
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-	mudi_midi_serial_start();
+  mudi_midi_serial_start();
 #endif
 
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-	mudi_keybed_start();
+  mudi_keybed_start();
 #endif
 
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
-	mudi_cv_start();
+  mudi_cv_start();
 #endif
 #if defined(MUDI_USE_STORAGE) && MUDI_STORAGE_USE_24C256 == TRUE
-	mudi_eeprom_start();
+  mudi_eeprom_start();
 #endif
 
 }
 
 void mudi_engine_play_clean_on_hold_notes() {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-	for (int8_t y = 0; y < config_ptr->mudi_play_status.stats.playing_notes_count; y++) {
-		if (config_ptr->mudi_play_status.playing_notes_status[y] == KEY_ON_HOLD_STATE) {
+  for (int8_t y = 0; y < config_ptr->mudi_play_status.stats.playing_notes_count;
+      y++) {
+    if (config_ptr->mudi_play_status.playing_notes_status[y]
+        == KEY_ON_HOLD_STATE) {
 
-			//sends NOTE_OFF...
-			mudi_message_t msg;
-			msg.sender = MUDI_ENGINE_MODULE_ID;
-			msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
-			msg.msg_data[0] = MIDI_NOTE_OFF | mudi_engine_get_midi_ch_for_source(MUDI_ENGINE_MODULE_ID);
-			msg.msg_data[1] = config_ptr->mudi_play_status.playing_notes[y];
-			msg.msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
-			msg.msg_len = 3;
-			mudi_engine_send_message(&msg, 1);
+      //sends NOTE_OFF...
+      mudi_message_t msg;
+      msg.sender = MUDI_ENGINE_MODULE_ID;
+      msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
+      msg.msg_data[0] = MIDI_NOTE_OFF
+          | mudi_engine_get_midi_ch_for_source(MUDI_ENGINE_MODULE_ID);
+      msg.msg_data[1] = config_ptr->mudi_play_status.playing_notes[y];
+      msg.msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
+      msg.msg_len = 3;
+      mudi_engine_send_message(&msg, 1);
 
-			//Remove from arrays
-			for (uint8_t t = 0; t < (config_ptr->mudi_play_status.stats.playing_notes_count - y - 0); t++) {
-				config_ptr->mudi_play_status.playing_notes[y + t] = config_ptr->mudi_play_status.playing_notes[y + t + 1];
-				config_ptr->mudi_play_status.playing_vel[y + t] = config_ptr->mudi_play_status.playing_vel[y + t + 1];
-				config_ptr->mudi_play_status.playing_order[y + t] = config_ptr->mudi_play_status.playing_order[y + t + 1];
-				config_ptr->mudi_play_status.playing_notes_status[y + t] = config_ptr->mudi_play_status.playing_notes_status[y + t + 1];
-			}
-			y--;
-			config_ptr->mudi_play_status.stats.playing_notes_count--;
-		}
-	}
+      //Remove from arrays
+      for (uint8_t t = 0;
+          t < (config_ptr->mudi_play_status.stats.playing_notes_count - y - 0);
+          t++) {
+        config_ptr->mudi_play_status.playing_notes[y + t] =
+            config_ptr->mudi_play_status.playing_notes[y + t + 1];
+        config_ptr->mudi_play_status.playing_vel[y + t] =
+            config_ptr->mudi_play_status.playing_vel[y + t + 1];
+        config_ptr->mudi_play_status.playing_order[y + t] =
+            config_ptr->mudi_play_status.playing_order[y + t + 1];
+        config_ptr->mudi_play_status.playing_notes_status[y + t] =
+            config_ptr->mudi_play_status.playing_notes_status[y + t + 1];
+      }
+      y--;
+      config_ptr->mudi_play_status.stats.playing_notes_count--;
+    }
+  }
 #endif
 }
 
-uint8_t _mudi_engine_play_contains(uint8_t note, uint8_t velocity, uint8_t source) {
-	uint8_t found = 0;
+uint8_t _mudi_engine_play_contains(uint8_t note, uint8_t velocity,
+                                   uint8_t source) {
+  uint8_t found = 0;
 
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-	for (uint8_t i = 0; i < config_ptr->mudi_play_status.stats.playing_notes_count; i++) {
-		if (config_ptr->mudi_play_status.playing_notes[i] == note) {
-			found = 1;
-			config_ptr->mudi_play_status.playing_vel[i] = velocity; //update velocity
+  for (uint8_t i = 0;
+      i < config_ptr->mudi_play_status.stats.playing_notes_count; i++) {
+    if (config_ptr->mudi_play_status.playing_notes[i] == note) {
+      found = 1;
+      config_ptr->mudi_play_status.playing_vel[i] = velocity; //update velocity
 
-			if (config_ptr->mudi_play_status.playing_notes_status[i] == KEY_ON_HOLD_STATE) {
-				//If the note was in ON HOLD state... now become PRESSED state
-				config_ptr->mudi_play_status.playing_notes_status[i] = KEY_MK_STATE;
-			}
+      if (config_ptr->mudi_play_status.playing_notes_status[i]
+          == KEY_ON_HOLD_STATE) {
+        //If the note was in ON HOLD state... now become PRESSED state
+        config_ptr->mudi_play_status.playing_notes_status[i] = KEY_MK_STATE;
+      }
 
-		}
-	}
+    }
+  }
 #endif
-	return found;
+  return found;
 }
 
 uint8_t mudi_engine_get_midi_ch_for_source(uint8_t sourceID) {
-	uint8_t channel = 0;
-	switch (sourceID) {
-	case (MUDI_ENGINE_MODULE_ID): {
-		channel = config_ptr->out_midi_channel;
-		break;
-	}
-	}
+  uint8_t channel = 0;
+  switch (sourceID) {
+  case (MUDI_ENGINE_MODULE_ID): {
+    channel = config_ptr->out_midi_channel;
+    break;
+  }
+  }
 }
 
 void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) {
-	//TODO gestire il caso in cui si deve inserire una nota che eccede la polifonia configurata per la board
+  //TODO gestire il caso in cui si deve inserire una nota che eccede la polifonia configurata per la board
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-	uint8_t playing_num = config_ptr->mudi_play_status.stats.playing_notes_count;
+  uint8_t playing_num = config_ptr->mudi_play_status.stats.playing_notes_count;
 
-	config_ptr->mudi_play_status.playing_notes[playing_num] = note;
-	config_ptr->mudi_play_status.playing_vel[playing_num] = velocity;
-	config_ptr->mudi_play_status.playing_order[playing_num] = playing_num;
-	config_ptr->mudi_play_status.playing_notes_status[playing_num] = KEY_MK_STATE;
-	config_ptr->mudi_play_status.playing_notes_offset[playing_num] = 0;
+  config_ptr->mudi_play_status.playing_notes[playing_num] = note;
+  config_ptr->mudi_play_status.playing_vel[playing_num] = velocity;
+  config_ptr->mudi_play_status.playing_order[playing_num] = playing_num;
+  config_ptr->mudi_play_status.playing_notes_status[playing_num] = KEY_MK_STATE;
+  config_ptr->mudi_play_status.playing_notes_offset[playing_num] = 0;
 
-	config_ptr->mudi_play_status.stats.playing_notes_count++;
+  config_ptr->mudi_play_status.stats.playing_notes_count++;
 #endif
 }
 
 void _mudi_engine_play_reorder_arrays() {
-	uint8_t i, j;
-	uint8_t temp1, temp2, temp3, temp4, temp5;
+  uint8_t i, j;
+  uint8_t temp1, temp2, temp3, temp4, temp5;
 
-	for (i = 0; i < config_ptr->mudi_play_status.stats.playing_notes_count; i++) {
-		for (j = (config_ptr->mudi_play_status.stats.playing_notes_count - 1); j > 0; j--) {
-			if ((j > i) && (config_ptr->mudi_play_status.playing_notes[i] > config_ptr->mudi_play_status.playing_notes[j])) {
-				temp1 = config_ptr->mudi_play_status.playing_notes[i];
-				temp2 = config_ptr->mudi_play_status.playing_vel[i];
-				temp3 = config_ptr->mudi_play_status.playing_order[i];
-				temp4 = config_ptr->mudi_play_status.playing_notes_status[i];
-				temp5 = config_ptr->mudi_play_status.playing_notes_offset[i];
-				config_ptr->mudi_play_status.playing_notes[i] = config_ptr->mudi_play_status.playing_notes[j];
-				config_ptr->mudi_play_status.playing_vel[i] = config_ptr->mudi_play_status.playing_vel[j];
-				config_ptr->mudi_play_status.playing_order[i] = config_ptr->mudi_play_status.playing_order[j];
-				config_ptr->mudi_play_status.playing_notes_status[i] = config_ptr->mudi_play_status.playing_notes_status[j];
-				config_ptr->mudi_play_status.playing_notes_offset[i] = config_ptr->mudi_play_status.playing_notes_offset[j];
-				config_ptr->mudi_play_status.playing_notes[j] = temp1;
-				config_ptr->mudi_play_status.playing_vel[j] = temp2;
-				config_ptr->mudi_play_status.playing_order[j] = temp3;
-				config_ptr->mudi_play_status.playing_notes_status[j] = temp4;
-				config_ptr->mudi_play_status.playing_notes_offset[j] = temp5;
-			}
-		}
-	}
+  for (i = 0; i < config_ptr->mudi_play_status.stats.playing_notes_count; i++) {
+    for (j = (config_ptr->mudi_play_status.stats.playing_notes_count - 1);
+        j > 0; j--) {
+      if ((j > i)
+          && (config_ptr->mudi_play_status.playing_notes[i]
+              > config_ptr->mudi_play_status.playing_notes[j])) {
+        temp1 = config_ptr->mudi_play_status.playing_notes[i];
+        temp2 = config_ptr->mudi_play_status.playing_vel[i];
+        temp3 = config_ptr->mudi_play_status.playing_order[i];
+        temp4 = config_ptr->mudi_play_status.playing_notes_status[i];
+        temp5 = config_ptr->mudi_play_status.playing_notes_offset[i];
+        config_ptr->mudi_play_status.playing_notes[i] =
+            config_ptr->mudi_play_status.playing_notes[j];
+        config_ptr->mudi_play_status.playing_vel[i] =
+            config_ptr->mudi_play_status.playing_vel[j];
+        config_ptr->mudi_play_status.playing_order[i] =
+            config_ptr->mudi_play_status.playing_order[j];
+        config_ptr->mudi_play_status.playing_notes_status[i] =
+            config_ptr->mudi_play_status.playing_notes_status[j];
+        config_ptr->mudi_play_status.playing_notes_offset[i] =
+            config_ptr->mudi_play_status.playing_notes_offset[j];
+        config_ptr->mudi_play_status.playing_notes[j] = temp1;
+        config_ptr->mudi_play_status.playing_vel[j] = temp2;
+        config_ptr->mudi_play_status.playing_order[j] = temp3;
+        config_ptr->mudi_play_status.playing_notes_status[j] = temp4;
+        config_ptr->mudi_play_status.playing_notes_offset[j] = temp5;
+      }
+    }
+  }
 }
 
 void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
-	uint8_t deleteNoteOrder = -1;
+  uint8_t deleteNoteOrder = -1;
 
-	uint8_t playing_count = config_ptr->mudi_play_status.stats.playing_notes_count;
+  uint8_t playing_count = config_ptr->mudi_play_status.stats.playing_notes_count;
 
-	for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
-		if (config_ptr->mudi_play_status.playing_notes[y] == (note - config_ptr->mudi_play_status.playing_notes_offset[y])) {
+  for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
+    if (config_ptr->mudi_play_status.playing_notes[y]
+        == (note - config_ptr->mudi_play_status.playing_notes_offset[y])) {
 
-			//updates note in order to send correct NOTE_OFF event
-			note -= config_ptr->mudi_play_status.playing_notes_offset[y];
+      //updates note in order to send correct NOTE_OFF event
+      note -= config_ptr->mudi_play_status.playing_notes_offset[y];
 
-			if (config_ptr->keybed_config.hold) {
-				//Don't remove the note... Mark as ON_HOLD
-				config_ptr->mudi_play_status.playing_notes_status[y] = KEY_ON_HOLD_STATE;
-				//}
-			} else {
-				//Saves the Note Order
-				deleteNoteOrder = config_ptr->mudi_play_status.playing_order[y];
-				//Remove
-				if (config_ptr->mudi_play_status.stats.playing_notes_count > 0) {
-					for (uint8_t t = 0; t < (config_ptr->mudi_play_status.stats.playing_notes_count - y); t++) {
-						config_ptr->mudi_play_status.playing_notes[y + t] = config_ptr->mudi_play_status.playing_notes[y + t + 1];
-						config_ptr->mudi_play_status.playing_vel[y + t] = config_ptr->mudi_play_status.playing_vel[y + t + 1];
-						config_ptr->mudi_play_status.playing_order[y + t] = config_ptr->mudi_play_status.playing_order[y + t + 1];
-						config_ptr->mudi_play_status.playing_notes_status[y + t] = config_ptr->mudi_play_status.playing_notes_status[y + t + 1];
-						config_ptr->mudi_play_status.playing_notes_offset[y + t] = config_ptr->mudi_play_status.playing_notes_offset[y + t + 1];
-					}
-					config_ptr->mudi_play_status.stats.playing_notes_count--;
-				}
-			}
-		}
-	}
+      if (config_ptr->keybed_config.hold) {
+        //Don't remove the note... Mark as ON_HOLD
+        config_ptr->mudi_play_status.playing_notes_status[y] =
+            KEY_ON_HOLD_STATE;
+        //}
+      }
+      else {
+        //Saves the Note Order
+        deleteNoteOrder = config_ptr->mudi_play_status.playing_order[y];
+        //Remove
+        if (config_ptr->mudi_play_status.stats.playing_notes_count > 0) {
+          for (uint8_t t = 0;
+              t < (config_ptr->mudi_play_status.stats.playing_notes_count - y);
+              t++) {
+            config_ptr->mudi_play_status.playing_notes[y + t] =
+                config_ptr->mudi_play_status.playing_notes[y + t + 1];
+            config_ptr->mudi_play_status.playing_vel[y + t] =
+                config_ptr->mudi_play_status.playing_vel[y + t + 1];
+            config_ptr->mudi_play_status.playing_order[y + t] =
+                config_ptr->mudi_play_status.playing_order[y + t + 1];
+            config_ptr->mudi_play_status.playing_notes_status[y + t] =
+                config_ptr->mudi_play_status.playing_notes_status[y + t + 1];
+            config_ptr->mudi_play_status.playing_notes_offset[y + t] =
+                config_ptr->mudi_play_status.playing_notes_offset[y + t + 1];
+          }
+          config_ptr->mudi_play_status.stats.playing_notes_count--;
+        }
+      }
+    }
+  }
 
-	//Recalculate Note order array
-	if (deleteNoteOrder != -1) {
-		for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
-			if (config_ptr->mudi_play_status.playing_order[y] > deleteNoteOrder) {
-				config_ptr->mudi_play_status.playing_order[y] = config_ptr->mudi_play_status.playing_order[y] - 1;
-			}
-		}
-	}
+  //Recalculate Note order array
+  if (deleteNoteOrder != -1) {
+    for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
+      if (config_ptr->mudi_play_status.playing_order[y] > deleteNoteOrder) {
+        config_ptr->mudi_play_status.playing_order[y] =
+            config_ptr->mudi_play_status.playing_order[y] - 1;
+      }
+    }
+  }
 #endif
 }
 
 void _mudi_engine_play_update_stats(mudi_message_t *mm) {
-	config_ptr->mudi_play_status.stats.last_note = mm->msg_data[1];
+  config_ptr->mudi_play_status.stats.last_note = mm->msg_data[1];
 
-	config_ptr->mudi_play_status.stats.lowest_note = 255;
-	config_ptr->mudi_play_status.stats.highest_note = 0;
+  config_ptr->mudi_play_status.stats.lowest_note = 255;
+  config_ptr->mudi_play_status.stats.highest_note = 0;
 
-	for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
-		if (config_ptr->mudi_play_status.playing_notes[y] > config_ptr->mudi_play_status.stats.highest_note) {
-			config_ptr->mudi_play_status.stats.highest_note = config_ptr->mudi_play_status.playing_notes[y];
-		}
-		if (config_ptr->mudi_play_status.playing_notes[y] < config_ptr->mudi_play_status.stats.lowest_note) {
-			config_ptr->mudi_play_status.stats.lowest_note = config_ptr->mudi_play_status.playing_notes[y];
-		}
-	}
+  for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
+    if (config_ptr->mudi_play_status.playing_notes[y]
+        > config_ptr->mudi_play_status.stats.highest_note) {
+      config_ptr->mudi_play_status.stats.highest_note =
+          config_ptr->mudi_play_status.playing_notes[y];
+    }
+    if (config_ptr->mudi_play_status.playing_notes[y]
+        < config_ptr->mudi_play_status.stats.lowest_note) {
+      config_ptr->mudi_play_status.stats.lowest_note =
+          config_ptr->mudi_play_status.playing_notes[y];
+    }
+  }
 
-	if (config_ptr->debug.active) {
-		mudi_message_t msg;
-		msg.sender = MUDI_ENGINE_MODULE_ID;
-		msg.messageCode = MUDI_MSG_CODE_CUSTOM_EVENT;
-		msg.msg_data[0] = MUDI_DGB_MSG_CODE_STATS;
-		msg.msg_len = 1;
-		for (uint8_t i = 0; i < sizeof(mudi_play_stats_t); i++) {
-			msg.msg_data[1 + i] = *((uint8_t *) &config_ptr->mudi_play_status.stats + i);
-			msg.msg_len++;
-		}
-		mudi_engine_send_message(&msg, 1);
-	}
+  if (config_ptr->debug.active) {
+    mudi_message_t msg;
+    msg.sender = MUDI_ENGINE_MODULE_ID;
+    msg.messageCode = MUDI_MSG_CODE_CUSTOM_EVENT;
+    msg.msg_data[0] = MUDI_DGB_MSG_CODE_STATS;
+    msg.msg_len = 1;
+    for (uint8_t i = 0; i < sizeof(mudi_play_stats_t); i++) {
+      msg.msg_data[1 + i] =
+          *((uint8_t*)&config_ptr->mudi_play_status.stats + i);
+      msg.msg_len++;
+    }
+    mudi_engine_send_message(&msg, 1);
+  }
 }
 
 void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 
-	if (mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
-		if (!_mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2], mm->sender)) {
-			_mudi_engine_play_add_note(mm->msg_data[1], mm->msg_data[2], mm->sender);
-			_mudi_engine_play_reorder_arrays();
-		}
-	} else if (mudi_utils_is_note_off(mm->msg_data[0], mm->msg_data[2])) {
-		mm->msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
+  if (mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
+    if (!_mudi_engine_play_contains(mm->msg_data[1], mm->msg_data[2],
+                                    mm->sender)) {
+      _mudi_engine_play_add_note(mm->msg_data[1], mm->msg_data[2], mm->sender);
+      _mudi_engine_play_reorder_arrays();
+    }
+  }
+  else if (mudi_utils_is_note_off(mm->msg_data[0], mm->msg_data[2])) {
+    mm->msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
 
-		_mudi_engine_play_remove_note(mm->msg_data[1], mm->sender);
-	}
+    _mudi_engine_play_remove_note(mm->msg_data[1], mm->sender);
+  }
 
-	_mudi_engine_play_update_stats(mm);
+  _mudi_engine_play_update_stats(mm);
 #endif
 }
 
 void mudi_engine_drive_cv(mudi_message_t *mm) {
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
-	if (mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
-		switch (config_ptr->cv_config.pitch_note_priority) {
-			case (NOTE_PRIORITY_HIGH): {
-				mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.highest_note);
-				break;
-			}
-			case (NOTE_PRIORITY_LOW): {
-				mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.lowest_note);
-				break;
-			}
-			case (NOTE_PRIORITY_LAST): {
-				mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.last_note);
-				break;
-			}
-		}
+  if (mudi_utils_is_note_on(mm->msg_data[0], mm->msg_data[2])) {
+    switch (config_ptr->cv_config.pitch_note_priority) {
+    case (NOTE_PRIORITY_HIGH): {
+      mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.highest_note);
+      break;
+    }
+    case (NOTE_PRIORITY_LOW): {
+      mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.lowest_note);
+      break;
+    }
+    case (NOTE_PRIORITY_LAST): {
+      mudi_cv_set_pitch_value(config_ptr->mudi_play_status.stats.last_note);
+      break;
+    }
+    }
 
-		//MODULATION
-		if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_VELOCITY) {
-			mudi_cv_set_mod_value(mm->msg_data[2]);
-		}
-	}
+    //MODULATION
+    if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_VELOCITY) {
+      mudi_cv_set_mod_value(mm->msg_data[2]);
+    }
+  }
 
-	mudi_cv_drive_gate();
+  mudi_cv_drive_gate();
 #endif
 }
