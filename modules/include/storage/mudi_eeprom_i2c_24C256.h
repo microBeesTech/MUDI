@@ -10,7 +10,7 @@
 
 #define MUDI_EEPROM_PAGE_SIZE                  64
 #define MUDI_EEPROM_SIZE_BYTES                 32768 //256kBit
-#define MUDI_EEPROM_SEQUENCE_SLOT_SIZE         (26 * MUDI_EEPROM_PAGE_SIZE)
+//#define MUDI_EEPROM_SEQUENCE_SLOT_SIZE         (26 * MUDI_EEPROM_PAGE_SIZE)
 
 void mudi_eeprom_init(void);
 void mudi_eeprom_start(void);

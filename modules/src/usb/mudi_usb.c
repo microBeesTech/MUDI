@@ -184,6 +184,66 @@ void mudi_midi_usb_send_sysexclusive(uint8_t port, uint8_t * sysdata, size_t len
 	}
 }
 
+void mudi_midi_usb_send_id_sysexclusive(uint8_t port, uint8_t * sysdata, size_t len) {
+	uint8_t tx[4];
+	port = (((port - 1) & 0x0F) << 4);
+
+	// SysEx Start
+	tx[0] = port | 0x04;
+	tx[1] = 0xF0;
+	tx[2] = 0x7E;
+	tx[3] = 0x7F;
+	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+
+	tx[0] = port | 0x04;
+	tx[1] = 0x06;
+	tx[2] = 0x02;
+	tx[3] = SYSEXCL_MANUF1;
+	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+
+	while (len > 2) {
+		tx[0] = port | 0x04;
+		tx[1] = sysdata[0];
+		tx[2] = sysdata[1];
+		tx[3] = sysdata[2];
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+
+		sysdata += 3;
+		len -= 3;
+	}
+
+	// left with 2 bytes or less
+	switch (len) {
+	case 0:
+		tx[0] = port | 0x05;
+		tx[1] = 0xf7;
+		tx[2] = 0;
+		tx[3] = 0;
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		break;
+
+	case 1:
+		tx[0] = port | 0x06;
+		tx[1] = sysdata[0];
+		tx[2] = 0xf7;
+		tx[3] = 0;
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		break;
+
+	case 2:
+		tx[0] = port | 0x07;
+		tx[1] = sysdata[0];
+		tx[2] = sysdata[1];
+		tx[3] = 0xf7;
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		break;
+
+	default:
+		chDbgCheck(FALSE);
+		break;
+	}
+}
+
 //---------------------------------------------------------------------------------
 void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 	size_t sysex_bytes_avail;
@@ -201,7 +261,9 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		break;
 	case 0x4:
 		// SysEx Start Or Continue
-		if ((pkt->b[0] == 0xF0) && (pkt->b[1] == SYSEXCL_MANUF1) && (pkt->b[2] == SYSEXCL_MANUF2)) //Start
+		if ( ((pkt->b[0] == 0xF0) && (pkt->b[1] == SYSEXCL_MANUF1) && (pkt->b[2] == SYSEXCL_MANUF2)) ||
+				((pkt->b[0] == 0xF0) && (pkt->b[1] == 0x7E)) ||
+				((pkt->b[0] == 0xF0) && (pkt->b[1] == SYSEXCL_MANUF3)))
 		{
 			sysex_state.len = 0;
 		}

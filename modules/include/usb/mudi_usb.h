@@ -63,5 +63,6 @@ void mudi_midi_usb_MidiSend3(uint8_t port, uint8_t b0, uint8_t b1, uint8_t b2);
 void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt);
 
 void mudi_midi_usb_send_sysexclusive(uint8_t port, uint8_t * sysdata, size_t len);
+void mudi_midi_usb_send_id_sysexclusive(uint8_t port, uint8_t * sysdata, size_t len);
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_USB_H_ */

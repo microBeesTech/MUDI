@@ -12,6 +12,9 @@ typedef enum {
 
 void mudi_leds_ws2812b_init(void);
 void mudi_leds_ws2812b_start(void);
-mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_number, uint8_t r, uint8_t g, uint8_t b, uint8_t brightness);
+void mudi_leds_ws2812b_configure_led(uint32_t led_number, uint8_t r, uint8_t g, uint8_t b, uint8_t brightness);
+mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_number, uint8_t mode, uint8_t on_off);
+void mudi_leds_ws2812b_toggle_led(uint8_t);
+
 
 #endif /* MODULES_LEDS_WS2812B_H_ */

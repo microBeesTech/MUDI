@@ -17,8 +17,8 @@ binary_semaphore_t leds_bsem;
 leds_play_t lp[MUDI_LEDS_I2C_DEVICES_NUM];
 
 static THD_WORKING_AREA(leds_i2c_thread_wa, 512);
-static THD_FUNCTION(leds_i2c_thread, arg) {
-	(void) arg;
+static THD_FUNCTION( leds_i2c_thread, arg) {
+	(void)arg;
 	chRegSetThreadName("leds_i2c_thread");
 
 	uint8_t rxbyte = 0;
@@ -39,13 +39,14 @@ static THD_FUNCTION(leds_i2c_thread, arg) {
 				}
 			}
 		}
+
 		i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
 	}
 }
 
 static THD_WORKING_AREA(leds_i2c_blink_thread_wa, 512);
-static THD_FUNCTION(leds_i2c_blink_thread, arg) {
-	(void) arg;
+static THD_FUNCTION( leds_i2c_blink_thread, arg) {
+	(void)arg;
 	chRegSetThreadName("leds_i2c_blink_thread");
 
 	while (1) {
@@ -73,6 +74,7 @@ void mudi_leds_i2c_init() {
 	for (uint8_t y = 0; y < config_ptr->leds_config.leds_i2c_devices_num; y++) {
 		for (uint8_t i = 0; i < MAX_LEDS_NUM; i++) {
 			lp[y].leds_status[i] = 0;
+			lp[y].leds_mode[i] = LED_STATUS_NO_BLINK;
 		}
 	}
 }
@@ -98,9 +100,8 @@ void mudi_leds_i2c_start() {
 	}
 
 	//Starts the i2c thread (with aquire/release bus)
-	chThdCreateStatic(leds_i2c_thread_wa, sizeof(leds_i2c_thread_wa), NORMALPRIO + 2, leds_i2c_thread, NULL);
+	chThdCreateStatic(leds_i2c_thread_wa, sizeof(leds_i2c_thread_wa), NORMALPRIO + 1, leds_i2c_thread, NULL);
 
-	//Starts the i2c thread (with aquire/release bus)
 	chThdCreateStatic(leds_i2c_blink_thread_wa, sizeof(leds_i2c_blink_thread_wa), NORMALPRIO + 1, leds_i2c_blink_thread, NULL);
 }
 
@@ -115,7 +116,8 @@ void mudi_leds_i2c_toggle_led(uint8_t deviceNum, uint8_t led_num) {
 
 	if (old_val == LED_STATUS_ON) {
 		mudi_leds_i2c_drive_led(deviceNum, led_num, LED_STATUS_OFF, lp[deviceNum].leds_mode[led_num]);
-	} else {
+	}
+	else {
 		mudi_leds_i2c_drive_led(deviceNum, led_num, LED_STATUS_ON, lp[deviceNum].leds_mode[led_num]);
 	}
 }
@@ -147,7 +149,8 @@ void mudi_leds_i2c_drive_led(uint8_t deviceNum, uint8_t led_num, uint8_t led_val
 
 		if (!led_val) {
 			lp[deviceNum].leds_status[position] = (~(1 << (led_num % 8))) & lp[deviceNum].leds_status[position];
-		} else {
+		}
+		else {
 			lp[deviceNum].leds_status[position] = (1 << (led_num % 8)) | lp[deviceNum].leds_status[position];
 		}
 

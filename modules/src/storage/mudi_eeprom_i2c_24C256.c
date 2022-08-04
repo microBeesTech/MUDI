@@ -27,8 +27,8 @@ uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, 
 binary_semaphore_t eeprom_bsem;
 
 static THD_WORKING_AREA(eeprom_i2c_thread_wa, 512);
-static THD_FUNCTION(eeprom_i2c_thread, arg) {
-	(void) arg;
+static THD_FUNCTION( eeprom_i2c_thread, arg) {
+	(void)arg;
 	chRegSetThreadName("eeprom_i2c_thread");
 
 	while (1) {
@@ -37,9 +37,10 @@ static THD_FUNCTION(eeprom_i2c_thread, arg) {
 
 		i2cAcquireBus(config_ptr->storage_config.storage_i2cDriver);
 
-		if(operation == OPERATION_READ) {
+		if (operation == OPERATION_READ) {
 			_mudi_eeprom_LowLevelRead(address, buffer, bytesLen);
-		} else {
+		}
+		else {
 			_mudi_eeprom_LowLevelWrite(address, buffer, bytesLen, eraseMod);
 		}
 
@@ -47,7 +48,7 @@ static THD_FUNCTION(eeprom_i2c_thread, arg) {
 	}
 }
 
-void mudi_eeprom_init(){
+void mudi_eeprom_init() {
 
 }
 
@@ -71,14 +72,16 @@ uint8_t _mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uin
 
 	if ((delta_page + readBytesLen) > MUDI_EEPROM_PAGE_SIZE) {
 		batchSize = MUDI_EEPROM_PAGE_SIZE - delta_page;
-	} else {
+	}
+	else {
 		batchSize = delta_page + readBytesLen;
 	}
 
 	do {
 		if (readBytesLen > batchSize) {
 			toRead = batchSize;
-		} else {
+		}
+		else {
 			toRead = readBytesLen;
 		}
 
@@ -94,11 +97,11 @@ uint8_t _mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uin
 					chThdSleepMilliseconds(5);
 				}
 				retryCount--;
-			} while ((status != MSG_OK ) && (retryCount > 0));
+			} while ((status != MSG_OK) && (retryCount > 0));
 		}
 
 		if (retryCount == 0) {
-			return MSG_TIMEOUT ;
+			return MSG_TIMEOUT;
 		}
 		readBytesLen -= toRead;
 		readCounter += toRead;
@@ -107,7 +110,7 @@ uint8_t _mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uin
 		batchSize = MUDI_EEPROM_PAGE_SIZE;
 	} while (readBytesLen > 0);
 
-	return (status == MSG_OK );
+	return (status == MSG_OK);
 }
 
 uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode) {
@@ -123,14 +126,16 @@ uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, 
 
 	if ((delta_page + writeBytesLen) > MUDI_EEPROM_PAGE_SIZE) {
 		batchSize = MUDI_EEPROM_PAGE_SIZE - delta_page;
-	} else {
+	}
+	else {
 		batchSize = delta_page + writeBytesLen;
 	}
 
 	do {
 		if (writeBytesLen > batchSize) {
 			toWrite = batchSize;
-		} else {
+		}
+		else {
 			toWrite = writeBytesLen;
 		}
 
@@ -140,7 +145,8 @@ uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, 
 		for (uint8_t y = 0; y < toWrite; y++) {
 			if (eraseMode) {
 				writeCmdBuffer[2 + y] = 0xFF;
-			} else {
+			}
+			else {
 				writeCmdBuffer[2 + y] = *(writeBuffer + y + writeCounter);
 			}
 		}
@@ -151,11 +157,11 @@ uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, 
 			do {
 				status = i2cMasterTransmitTimeout(config_ptr->storage_config.storage_i2cDriver, config_ptr->storage_config.i2cAddress, &writeCmdBuffer[0], toWrite + 2, NULL, 0, tmo);
 				retryCount--;
-			} while ((status != MSG_OK ) && (retryCount > 0));
+			} while ((status != MSG_OK) && (retryCount > 0));
 		}
 
 		if (retryCount == 0) {
-			return MSG_TIMEOUT ;
+			return MSG_TIMEOUT;
 		}
 
 		writeBytesLen -= toWrite;
@@ -167,7 +173,7 @@ uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, 
 		batchSize = MUDI_EEPROM_PAGE_SIZE;
 	} while (writeBytesLen > 0);
 
-	return (status == MSG_OK );
+	return (status == MSG_OK);
 }
 
 uint8_t mudi_eeprom_safe_read(uint16_t readAddress, uint8_t *readBuffer, uint16_t numberOfBytes) {

@@ -29,6 +29,10 @@ typedef struct {
 	uint8_t leds_mode[MAX_LEDS_NUM];
 	uint8_t leds_history_mode[MAX_LEDS_NUM];
 	time_msecs_t leds_timing[MAX_LEDS_NUM];
+	uint8_t red[MAX_LEDS_NUM];
+	uint8_t green[MAX_LEDS_NUM];
+	uint8_t blue[MAX_LEDS_NUM];
+	uint8_t brightness[MAX_LEDS_NUM];
 } leds_play_t;
 
 #endif /* MUDI_MODULES_INCLUDE_LEDS_MUDI_LEDS_H_ */

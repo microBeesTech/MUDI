@@ -7,13 +7,13 @@
 
 #include "mudi.h"
 
-extern mudi_config_t * config_ptr;
+extern mudi_config_t *config_ptr;
 leds_play_t lp;
 
 static virtual_timer_t led_vt;
 static virtual_timer_t leds_dimmer_vt;
 
-void _ShiftByte(uint32_t);
+void _ShiftBytes(void);
 void _Latch(void);
 uint8_t leds_dimmer_period = 0;
 uint8_t leds_dimmer_counter = 0;
@@ -31,7 +31,7 @@ void led_cb(void) {
 		if (lp.leds_mode[y] != LED_STATUS_ON && lp.leds_mode[y] != LED_STATUS_OFF) {
 			delta = 1000 / lp.leds_mode[y];
 			if (now - lp.leds_timing[y] > delta) {
-				lp.leds_status_low ^= 1U << y;
+				mudi_leds_toggle_led(y);
 				lp.leds_timing[y] = now;
 			}
 		}
@@ -39,23 +39,25 @@ void led_cb(void) {
 
 	chSysLockFromISR();
 
-	_ShiftByte(lp.leds_status_low);
+	_ShiftBytes();
 	_Latch();
-	chVTSetI(&led_vt, config_ptr->leds_config.led_time, (vtfunc_t)led_cb, NULL);
+	chVTSetI(&led_vt, chTimeMS2I(10), (vtfunc_t)led_cb, NULL);
 	chSysUnlockFromISR();
 
 }
 
 void leds_dimmer_cb() {
 	chSysLockFromISR();
-	if(leds_dimmer_period) {
-		if(leds_dimmer_counter % leds_dimmer_period){
+	if (leds_dimmer_period) {
+		if (leds_dimmer_counter % leds_dimmer_period) {
 			palSetLine(config_ptr->leds_config.leds_line_OE);
-		} else {
+		}
+		else {
 			palClearLine(config_ptr->leds_config.leds_line_OE);
 		}
 		leds_dimmer_counter++;
-	} else {
+	}
+	else {
 		//MAX luminosity
 		palClearLine(config_ptr->leds_config.leds_line_OE);
 	}
@@ -64,9 +66,9 @@ void leds_dimmer_cb() {
 }
 
 void mudi_leds_init() {
-	config_ptr->leds_config.led_time = chTimeMS2I(10);
+	//config_ptr->leds_config.led_time = chTimeMS2I(10);
 
-	if(config_ptr->leds_config.leds_num > MAX_LEDS_NUM) {
+	if (config_ptr->leds_config.leds_num > MAX_LEDS_NUM) {
 		config_ptr->leds_config.leds_num = MAX_LEDS_NUM;
 	}
 
@@ -80,10 +82,10 @@ void mudi_leds_start() {
 
 	//Enable output
 	palClearLine(config_ptr->leds_config.leds_line_OE);
-	_ShiftByte(lp.leds_status_low);
+	_ShiftBytes();
 	_Latch();
 
-	chVTSet(&led_vt, config_ptr->leds_config.led_time, (vtfunc_t)led_cb, NULL);
+	chVTSet(&led_vt, chTimeMS2I(10), (vtfunc_t)led_cb, NULL);
 
 	//Dimmer timer
 	chVTSet(&leds_dimmer_vt, chTimeMS2I(1), (vtfunc_t)leds_dimmer_cb, NULL);
@@ -92,8 +94,7 @@ void mudi_leds_start() {
 void mudi_leds_restore_led(uint8_t led_num) {
 	lp.leds_mode[led_num] = lp.leds_history_mode[led_num];
 
-	if (lp.leds_mode[led_num] == LED_STATUS_ON
-			|| lp.leds_mode[led_num] == LED_STATUS_OFF) {
+	if (lp.leds_mode[led_num] == LED_STATUS_ON || lp.leds_mode[led_num] == LED_STATUS_OFF) {
 		mudi_leds_drive_led(led_num, lp.leds_mode[led_num]);
 	}
 }
@@ -101,7 +102,8 @@ void mudi_leds_restore_led(uint8_t led_num) {
 void mudi_leds_toggle_led(uint8_t led_num) {
 	if (lp.leds_mode[led_num] == LED_STATUS_ON) {
 		mudi_leds_drive_led(led_num, LED_STATUS_OFF);
-	} else {
+	}
+	else {
 		mudi_leds_drive_led(led_num, LED_STATUS_ON);
 	}
 }
@@ -119,17 +121,22 @@ void mudi_leds_all_on() {
 }
 
 void mudi_leds_drive_led(uint8_t led_num, uint8_t led_val) {
-	if(config_ptr->leds_config.leds_polarity == LEDS_POLARITY_HIGH) {
+	uint8_t position = led_num / 8;
+
+	if (config_ptr->leds_config.leds_polarity == LEDS_POLARITY_HIGH) {
 		if (!led_val) {
-			lp.leds_status_low = (~(0x00000001 << led_num)) & lp.leds_status_low;
-		} else {
-			lp.leds_status_low = (0x00000001 << led_num) | lp.leds_status_low;
+			lp.leds_status[position] = (~(1 << (led_num % 8))) & lp.leds_status[position];
 		}
-	} else {
+		else {
+			lp.leds_status[position] = (1 << (led_num % 8)) | lp.leds_status[position];
+		}
+	}
+	else {
 		if (led_val) {
-			lp.leds_status_low = (~(0x00000001 << led_num)) & lp.leds_status_low;
-		} else {
-			lp.leds_status_low = (0x00000001 << led_num) | lp.leds_status_low;
+			lp.leds_status[position] = (~(1 << (led_num % 8))) & lp.leds_status[position];
+		}
+		else {
+			lp.leds_status[position] = (1 << (led_num % 8)) | lp.leds_status[position];
 		}
 	}
 
@@ -138,7 +145,9 @@ void mudi_leds_drive_led(uint8_t led_num, uint8_t led_val) {
 	lp.leds_timing[led_num] = chTimeI2MS(chVTGetSystemTimeX());
 }
 
-void _ShiftByte(uint32_t val) {
+void _ShiftBytes() {
+	//MAX_LEDS_NUM / 8 bytes...
+
 	uint8_t i;
 
 	/* precondition: latch pin, data pin and clock pin are all low */
@@ -146,17 +155,23 @@ void _ShiftByte(uint32_t val) {
 	palClearLine(config_ptr->leds_config.leds_line_SDO);
 	palClearLine(config_ptr->leds_config.leds_line_SCLK);
 
-	for (i = 0; i < 32; i++) { /* shift all the 8 bits */
-		/* put data bit */
-		if ((val << i) & 0x80000000) { /* LSB bit first */
-			palClearLine(config_ptr->leds_config.leds_line_SDO);
-		} else {
-			palSetLine(config_ptr->leds_config.leds_line_SDO);
+	for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
+		uint8_t val = lp.leds_status[(MAX_LEDS_NUM / 8) - y - 1];
+
+		for (i = 0; i < 8; i++) { /* shift all the 8 bits */
+			/* put data bit */
+			if ((val << i) & 0x80) { /* LSB bit first */
+				palClearLine(config_ptr->leds_config.leds_line_SDO);
+			}
+			else {
+				palSetLine(config_ptr->leds_config.leds_line_SDO);
+			}
+			palSetLine(config_ptr->leds_config.leds_line_SCLK); /* CLK high: data gets transfered into memory */
+			palSetLine(config_ptr->leds_config.leds_line_SDO); /* data line low */
+			palClearLine(config_ptr->leds_config.leds_line_SCLK); /* CLK high: data gets transfered into memory */
 		}
-		palSetLine(config_ptr->leds_config.leds_line_SCLK); /* CLK high: data gets transfered into memory */
-		palSetLine(config_ptr->leds_config.leds_line_SDO); /* data line low */
-		palClearLine(config_ptr->leds_config.leds_line_SCLK); /* CLK high: data gets transfered into memory */
 	}
+
 }
 
 void _Latch(void) {
@@ -165,8 +180,9 @@ void _Latch(void) {
 	palClearLine(config_ptr->leds_config.leds_line_CS); /* set latch to low */
 }
 
-void mudi_leds_set_brightness(uint8_t lum){
-	if(lum > 127) lum = 127;
+void mudi_leds_set_brightness(uint8_t lum) {
+	if (lum > 127)
+		lum = 127;
 
 	config_ptr->leds_config.leds_brightness = lum;
 
