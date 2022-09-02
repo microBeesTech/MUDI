@@ -192,7 +192,7 @@ void mudi_midi_usb_send_id_sysexclusive(uint8_t port, uint8_t * sysdata, size_t 
 	tx[0] = port | 0x04;
 	tx[1] = 0xF0;
 	tx[2] = 0x7E;
-	tx[3] = 0x7F;
+	tx[3] = 0x00;
 	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
 
 	tx[0] = port | 0x04;
@@ -312,6 +312,13 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		break;
 	case 0xB: {
 		//0xB 3 Control Change
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CONTROL_CHANGE_MSG_EVENT;
+
+		msg.msg_data[0] = pkt->b[0];
+		msg.msg_data[1] = pkt->b[1];
+		msg.msg_data[2] = pkt->b[2];
+		msg.msg_len = 3;
+		mudi_engine_send_message(&msg, 0);
 		break;
 	}
 	case 0xC:
