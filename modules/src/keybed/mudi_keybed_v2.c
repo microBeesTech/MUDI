@@ -218,6 +218,6 @@ void mudi_keybed_start() {
 
 #if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
 	gptStart(config_ptr->keybed_config.gptDriver, &gpt_keys_scan_cfg);
-	gptStartContinuous(config_ptr->keybed_config.gptDriver, 500); //2kHz
+	gptStartContinuous(config_ptr->keybed_config.gptDriver, 1000); //2kHz
 #endif
 }

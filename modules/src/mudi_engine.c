@@ -32,7 +32,8 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 	mudi_message_t *mm;
 
 	while (true) {
-		msg_t msg = chMBFetchTimeout(&filled_buffers, (msg_t*)&mm, chTimeMS2I(10));
+		//msg_t msg = chMBFetchTimeout(&filled_buffers, (msg_t*)&mm, chTimeMS2I(10));
+		msg_t msg = chMBFetchTimeout(&filled_buffers, (msg_t*)&mm, TIME_INFINITE);
 
 		if (msg == MSG_OK) {
 
@@ -278,7 +279,7 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 		(void)chMBPostTimeout(&free_buffers, (msg_t)&buffers[i], TIME_IMMEDIATE);
 	}
 
-	chThdCreateStatic(waProcessMessageThread, sizeof(waProcessMessageThread), NORMALPRIO, ProcessMessageThread, NULL);
+	chThdCreateStatic(waProcessMessageThread, sizeof(waProcessMessageThread), NORMALPRIO + 4, ProcessMessageThread, NULL);
 
 	config_ptr->debug.mailboxes_free_cnt = chMBGetFreeCountI(&filled_buffers);
 
@@ -385,7 +386,6 @@ void mudi_engine_start() {
 #if defined(MUDI_USE_STORAGE) && MUDI_STORAGE_USE_24C256 == TRUE
 	mudi_eeprom_start();
 #endif
-
 }
 
 void mudi_engine_play_clean_on_hold_notes() {

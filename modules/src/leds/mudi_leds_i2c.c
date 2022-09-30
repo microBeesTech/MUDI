@@ -54,14 +54,6 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 			}
 
 			i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
-
-			/*for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
-				txbyte[0] = y;
-				if ((lp[deviceToUpdate].leds_mode[y] == LED_MODE_ON) || (lp[deviceToUpdate].leds_mode[y] == LED_MODE_OFF)) {
-					txbyte[1] = lp[deviceToUpdate].leds_status[y];
-					i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
-				}
-			}*/
 		}
 
 		i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
@@ -125,9 +117,9 @@ void mudi_leds_i2c_start() {
 	}
 
 	//Starts the i2c thread (with aquire/release bus)
-	chThdCreateStatic(leds_i2c_thread_wa, sizeof(leds_i2c_thread_wa), NORMALPRIO + 1, leds_i2c_thread, NULL);
+	chThdCreateStatic(leds_i2c_thread_wa, sizeof(leds_i2c_thread_wa), NORMALPRIO, leds_i2c_thread, NULL);
 
-	chThdCreateStatic(leds_i2c_blink_thread_wa, sizeof(leds_i2c_blink_thread_wa), NORMALPRIO + 1, leds_i2c_blink_thread, NULL);
+	chThdCreateStatic(leds_i2c_blink_thread_wa, sizeof(leds_i2c_blink_thread_wa), NORMALPRIO, leds_i2c_blink_thread, NULL);
 }
 
 void mudi_leds_i2c_restore_led(uint8_t deviceNum, uint8_t led_num) {
