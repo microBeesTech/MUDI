@@ -131,17 +131,18 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 
 	for (uint8_t u = 0; u < config_ptr->keybed_config.num_in_lines; u++) {
 		uint8_t btn_num = (en_ln * config_ptr->keybed_config.num_in_lines) + u;
+		uint8_t btnIndex = btn_num / 8;
 
 		if (palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW) {
-			config_ptr->keybed_config.buttons.buttons_status_var |= (1U << btn_num);
+			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] |= (1U << btn_num);
 		} else {
-			config_ptr->keybed_config.buttons.buttons_status_var &= ~(1U << btn_num);
+			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] &= ~(1U << btn_num);
 		}
 
-		if (config_ptr->keybed_config.buttons.buttons_status_var != config_ptr->keybed_config.buttons.buttons_history_var) {
+		if (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] != config_ptr->keybed_config.buttons.buttons_history_var[btnIndex]) {
 			time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
-			config_ptr->keybed_config.buttons.buttons_history_var = config_ptr->keybed_config.buttons.buttons_status_var;
-			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var >> btn_num) & 0x01);
+			config_ptr->keybed_config.buttons.buttons_history_var[btnIndex] = config_ptr->keybed_config.buttons.buttons_status_var;
+			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] >> btn_num) & 0x01);
 		}
 	}
 
