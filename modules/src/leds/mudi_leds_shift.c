@@ -28,7 +28,7 @@ void led_cb(void) {
 	time_msecs_t delta;
 
 	for (y = 0; y < config_ptr->leds_config.leds_num; y++) {
-		if (lp.leds_mode[y] != LED_STATUS_ON && lp.leds_mode[y] != LED_STATUS_OFF) {
+		if (lp.leds_mode[y] != LED_MODE_ON && lp.leds_mode[y] != LED_MODE_OFF) {
 			delta = 1000 / lp.leds_mode[y];
 			if (now - lp.leds_timing[y] > delta) {
 				mudi_leds_toggle_led(y);
@@ -94,29 +94,29 @@ void mudi_leds_start() {
 void mudi_leds_restore_led(uint8_t led_num) {
 	lp.leds_mode[led_num] = lp.leds_history_mode[led_num];
 
-	if (lp.leds_mode[led_num] == LED_STATUS_ON || lp.leds_mode[led_num] == LED_STATUS_OFF) {
+	if (lp.leds_mode[led_num] == LED_MODE_ON || lp.leds_mode[led_num] == LED_MODE_OFF) {
 		mudi_leds_drive_led(led_num, lp.leds_mode[led_num]);
 	}
 }
 
 void mudi_leds_toggle_led(uint8_t led_num) {
-	if (lp.leds_mode[led_num] == LED_STATUS_ON) {
-		mudi_leds_drive_led(led_num, LED_STATUS_OFF);
+	if (lp.leds_mode[led_num] == LED_MODE_ON) {
+		mudi_leds_drive_led(led_num, LED_MODE_OFF);
 	}
 	else {
-		mudi_leds_drive_led(led_num, LED_STATUS_ON);
+		mudi_leds_drive_led(led_num, LED_MODE_ON);
 	}
 }
 
 void mudi_leds_all_off() {
 	for (uint8_t y = 0; y < config_ptr->leds_config.leds_num; y++) {
-		mudi_leds_drive_led(y, LED_STATUS_OFF);
+		mudi_leds_drive_led(y, LED_MODE_OFF);
 	}
 }
 
 void mudi_leds_all_on() {
 	for (uint8_t y = 0; y < config_ptr->leds_config.leds_num; y++) {
-		mudi_leds_drive_led(y, LED_STATUS_ON);
+		mudi_leds_drive_led(y, LED_MODE_ON);
 	}
 }
 

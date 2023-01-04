@@ -51,8 +51,8 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
-#if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
 				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
+#if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
 				mudi_sequencer_tick(tick_number);
 #endif
 				(*cb_ptr)(mm);
