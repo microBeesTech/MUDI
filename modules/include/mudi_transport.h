@@ -22,9 +22,6 @@
 
 //Ticks Per Quarter Note - Represents transport resolution
 #define MT_ENGINE_FREQUENCY			1000000U
-#define MT_ENGINE_DEFAULT_BPM		120.0f
-#define MT_ENGINE_MIN_BPM			10.0f
-#define MT_ENGINE_MAX_BPM			500.0f
 #define MT_ENGINE_DEFAULT_TAPS    	4U
 #define MT_ENGINE_MIN_INTERVAL    	220U
 

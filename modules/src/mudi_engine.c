@@ -37,8 +37,6 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 
 		if (msg == MSG_OK) {
 
-			mudi_message_t dbgm;
-
 			switch (mm->messageCode) {
 			case (MUDI_MSG_CODE_START_BEAT_EVENT): {
 				//TODO inserire ricalcolo del fattore GATE (nel caso di random)
@@ -51,8 +49,8 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
-				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
 #if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
+				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
 				mudi_sequencer_tick(tick_number);
 #endif
 				(*cb_ptr)(mm);
@@ -235,21 +233,6 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 
 			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
 				if (config_ptr->debug.active) {
-					//Sends a Debug message on each Custom message if DEBUG is enabled
-					/*dbgm.msg_data[0] = 0x70;
-					 dbgm.msg_len = 1;
-
-					 for (uint8_t i = 0; i < mm->msg_len; i++) {
-					 dbgm.msg_data[i + 1] = mm->msg_data[i];
-					 dbgm.msg_len++;
-					 }
-
-					 uint8_t msg[100];
-					 memcpy(&msg[0], &dbgm.msg_data[0], dbgm.msg_len);
-					 uint8_t msg_len_7encoded = mudi_utils_data_to_sysex(msg, &dbgm.msg_data[0], dbgm.msg_len);
-					 dbgm.msg_len = msg_len_7encoded;
-
-					 mudi_midi_usb_send_sysexclusive(1, &dbgm.msg_data[0], dbgm.msg_len);*/
 				}
 				(*cb_ptr)(mm);
 				break;
@@ -433,6 +416,10 @@ uint8_t _mudi_engine_play_contains(uint8_t note, uint8_t velocity, uint8_t sourc
 
 		}
 	}
+#else
+	(void) note;
+	(void) velocity;
+	(void) source;
 #endif
 	return found;
 }
@@ -445,6 +432,7 @@ uint8_t mudi_engine_get_midi_ch_for_source(uint8_t sourceID) {
 		break;
 	}
 	}
+	return channel;
 }
 
 void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) {
@@ -459,6 +447,10 @@ void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) 
 	config_ptr->mudi_play_status.playing_notes_offset[playing_num] = 0;
 
 	config_ptr->mudi_play_status.stats.playing_notes_count++;
+#else
+	(void) note;
+	(void) velocity;
+	(void) source;
 #endif
 }
 
@@ -533,6 +525,9 @@ void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 			}
 		}
 	}
+#else
+	(void) note;
+	(void) source;
 #endif
 }
 
@@ -581,6 +576,8 @@ void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
 	}
 
 	_mudi_engine_play_update_stats(mm);
+#else
+	(void) mm;
 #endif
 }
 
@@ -609,5 +606,7 @@ void mudi_engine_drive_cv(mudi_message_t *mm) {
 	}
 
 	mudi_cv_drive_gate();
+#else
+	(void) mm;
 #endif
 }

@@ -212,6 +212,8 @@ uint8_t mudi_utils_US2VelocityByte(time_usecs_t us_tm) {
 		velocity = ((((float) (x - x1)) / ((float) (x2 - x1)))
 				* ((float) (y2 - y1))) + y1;
 	}
+#else
+	(void) us_tm;
 #endif
 	return velocity;
 }

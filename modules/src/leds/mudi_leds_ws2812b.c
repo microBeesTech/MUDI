@@ -144,7 +144,7 @@ void mudi_leds_ws2812b_configure_led(uint32_t led_number, uint8_t r, uint8_t g, 
 		return WS2812_LED_INVALID;
 
 	if (brightness > 45)
-		brightness = 45;
+		brightness = 10;
 
 	lpws.red[led_number] = r;
 	lpws.green[led_number] = g;
