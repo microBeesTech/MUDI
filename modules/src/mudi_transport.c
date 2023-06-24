@@ -381,6 +381,17 @@ void mudi_transport_play(uint8_t immediate) {
 		}
 		}
 	}
+
+	if ((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_INT) &&
+			(config_ptr->transport_config.use_midi_start)) {
+		//Sends MIDI Stop message
+		msg.sender = MUDI_TRANSPORT_MODULE_ID;
+		msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
+		msg.msg_data[0] = MIDI_START;
+		msg.msg_len = 1;
+		mudi_engine_send_message(&msg, 1);
+	}
+
 }
 
 void mudi_transport_stop(uint8_t safe) {
@@ -413,8 +424,17 @@ void mudi_transport_stop(uint8_t safe) {
 		msg.messageCode = MUDI_MSG_CODE_TRANSPORT_STOP_EVENT;
 		msg.msg_len = 0;
 		mudi_engine_send_message(&msg, 1);
-	}
 
+		if ((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_INT) &&
+				(config_ptr->transport_config.use_midi_start)) {
+			//Sends MIDI Stop message
+			msg.sender = MUDI_TRANSPORT_MODULE_ID;
+			msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
+			msg.msg_data[0] = MIDI_STOP;
+			msg.msg_len = 1;
+			mudi_engine_send_message(&msg, 1);
+		}
+	}
 }
 
 void mudi_transport_pause() {
