@@ -69,4 +69,6 @@ void mudi_transport_reset(void);
 
 uint8_t mudi_transport_isPlaying(void);
 
+void mudi_transport_ensure_min_timer_interval(void);
+
 #endif /* MODULES_TRANSPORT_SYNC_ENGINE_H_ */

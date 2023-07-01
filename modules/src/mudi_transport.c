@@ -287,6 +287,7 @@ void mudi_transport_configure(uint8_t sync_source, uint8_t sync_ppq, uint8_t tap
 
 void mudi_transport_set_scale(float scale) {
 	config_ptr->transport_config.scale = scale;
+	mudi_transport_ensure_min_timer_interval();
 }
 
 void mudi_transport_set_sync_source(uint8_t sync_source, uint8_t sync_ppq) {
@@ -528,12 +529,17 @@ void mudi_transport_configure_timer() {
 		config_ptr->transport_play.bpm = MUDI_MAX_BPM;
 
 	config_ptr->transport_play.main_bpm_interval = (transport_engine_timer_cfg.frequency * 60) / (config_ptr->transport_play.bpm * MT_ENGINE_TPQN);
+
+	mudi_transport_ensure_min_timer_interval();
+
+	gptChangeInterval(config_ptr->transport_config.gptDriver, config_ptr->transport_play.scaled_bpm_interval);
+}
+
+void mudi_transport_ensure_min_timer_interval() {
 	config_ptr->transport_play.scaled_bpm_interval = (float) config_ptr->transport_play.main_bpm_interval / config_ptr->transport_config.scale;
 
 	if (config_ptr->transport_play.scaled_bpm_interval < MT_ENGINE_MIN_INTERVAL) {
 		config_ptr->transport_play.scaled_bpm_interval = MT_ENGINE_MIN_INTERVAL;
 	}
-
-	gptChangeInterval(config_ptr->transport_config.gptDriver, config_ptr->transport_play.scaled_bpm_interval);
 }
 #endif
