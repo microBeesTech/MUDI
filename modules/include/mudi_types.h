@@ -128,6 +128,7 @@ typedef struct {
 
 typedef struct {
 	float bpm;
+	float bpm_multiplier;
 	uint16_t ref_ticks;
 	uint16_t ticks;
 	uint16_t metronome_ticks;

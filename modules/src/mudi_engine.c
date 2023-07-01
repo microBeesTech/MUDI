@@ -267,6 +267,7 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 	config_ptr->debug.mailboxes_free_cnt = chMBGetFreeCountI(&filled_buffers);
 
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
+	config_ptr->transport_play.bpm_multiplier = 1;
 	mudi_transport_init();
 	mudi_transport_configure(config->transport_config.sync_source, config->transport_config.sync_out_ppq, config->transport_config.tap_messages);
 	mudi_transport_set_scale(config->transport_config.scale);

@@ -47,6 +47,7 @@ void mudi_transport_init(void);
 
 void mudi_transport_configure(uint8_t sync_source, uint8_t sync_ppq, uint8_t tap_count);
 void mudi_transport_change_bpm(float bpm);
+void mudi_transport_set_bpm_multiplier(float mul);
 void mudi_transport_configure_timer(void);
 
 void mudi_transport_set_sync_source(uint8_t sync_source, uint8_t sync_in_ppq);

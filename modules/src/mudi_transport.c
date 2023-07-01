@@ -447,6 +447,17 @@ void mudi_transport_change_bpm(float bpm) {
 	mudi_transport_configure_timer();
 }
 
+void mudi_transport_set_bpm_multiplier(float mul) {
+	if(mul > 3) {
+		mul = 3;
+	}
+	if(mul < 1) {
+		mul = 1;
+	}
+	config_ptr->transport_play.bpm_multiplier = mul;
+	mudi_transport_configure_timer();
+}
+
 void mudi_transport_parse_tap() {
 	//TODO
 }
@@ -528,7 +539,7 @@ void mudi_transport_configure_timer() {
 	if (config_ptr->transport_play.bpm > MUDI_MAX_BPM)
 		config_ptr->transport_play.bpm = MUDI_MAX_BPM;
 
-	config_ptr->transport_play.main_bpm_interval = (transport_engine_timer_cfg.frequency * 60) / (config_ptr->transport_play.bpm * MT_ENGINE_TPQN);
+	config_ptr->transport_play.main_bpm_interval = (transport_engine_timer_cfg.frequency * 60) / (config_ptr->transport_play.bpm * config_ptr->transport_play.bpm_multiplier * MT_ENGINE_TPQN);
 
 	mudi_transport_ensure_min_timer_interval();
 
