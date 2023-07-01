@@ -22,6 +22,8 @@ systime_t sync_out_trig_time;
 static void transport_engine_timer_cb(GPTDriver *gptp) {
 	(void) gptp;
 
+	uint8_t newMetronomeTick = 0;
+
 	chSysLockFromISR();
 	/**
 	 * If STOP was requested, we do it only when tick index is 0 to ensure
@@ -48,10 +50,21 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 			msg.msg_len = 4;
 			mudi_engine_send_message(&msg, 1);
 
-			uint64_t modTick = config_ptr->transport_play.ticks / config_ptr->transport_config.scale;
+			if(config_ptr->transport_config.scale > 1) {
+				uint64_t scaledTick = config_ptr->transport_play.ticks / config_ptr->transport_config.scale;
 
-			if (last_modTick != modTick) {
-				last_modTick = modTick;
+				if(scaledTick != last_modTick) {
+					last_modTick = scaledTick;
+					newMetronomeTick = 1;
+				} else {
+					newMetronomeTick = 0;
+				}
+			}
+			else {
+				newMetronomeTick = 1;
+			}
+
+			if (newMetronomeTick) {
 
 				// BEAT Messages (start and half time)
 				if ((config_ptr->transport_play.metronome_ticks % MT_ENGINE_TPQN) == 0) {
@@ -122,10 +135,7 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 					}
 				} //trig out messages
 
-				if (!(config_ptr->transport_play.ticks % (uint8_t) config_ptr->transport_config.scale)) {
-					config_ptr->transport_play.metronome_ticks++;
-				}
-
+				config_ptr->transport_play.metronome_ticks++;
 			} //ignore
 		} //paused
 
@@ -447,17 +457,6 @@ void mudi_transport_change_bpm(float bpm) {
 	mudi_transport_configure_timer();
 }
 
-void mudi_transport_set_bpm_multiplier(float mul) {
-	if(mul > 3) {
-		mul = 3;
-	}
-	if(mul < 1) {
-		mul = 1;
-	}
-	config_ptr->transport_play.bpm_multiplier = mul;
-	mudi_transport_configure_timer();
-}
-
 void mudi_transport_parse_tap() {
 	//TODO
 }
@@ -539,7 +538,7 @@ void mudi_transport_configure_timer() {
 	if (config_ptr->transport_play.bpm > MUDI_MAX_BPM)
 		config_ptr->transport_play.bpm = MUDI_MAX_BPM;
 
-	config_ptr->transport_play.main_bpm_interval = (transport_engine_timer_cfg.frequency * 60) / (config_ptr->transport_play.bpm * config_ptr->transport_play.bpm_multiplier * MT_ENGINE_TPQN);
+	config_ptr->transport_play.main_bpm_interval = (transport_engine_timer_cfg.frequency * 60) / (config_ptr->transport_play.bpm * MT_ENGINE_TPQN);
 
 	mudi_transport_ensure_min_timer_interval();
 

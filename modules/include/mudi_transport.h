@@ -30,7 +30,7 @@
 #define MT_SCALE_1_8				2.0f
 #define MT_SCALE_1_8T				3.0f
 #define MT_SCALE_1_16				4.0f
-#define MT_SCALE_1_16T				6.0f
+#define MT_SCALE_1_16T			6.0f
 #define MT_SCALE_1_32				8.0f
 #define MT_SCALE_1_32T				12.0f
 
@@ -47,7 +47,6 @@ void mudi_transport_init(void);
 
 void mudi_transport_configure(uint8_t sync_source, uint8_t sync_ppq, uint8_t tap_count);
 void mudi_transport_change_bpm(float bpm);
-void mudi_transport_set_bpm_multiplier(float mul);
 void mudi_transport_configure_timer(void);
 
 void mudi_transport_set_sync_source(uint8_t sync_source, uint8_t sync_in_ppq);
