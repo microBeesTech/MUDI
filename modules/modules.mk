@@ -60,6 +60,9 @@ endif
 ifneq ($(findstring MUDI_USE_SEQUENCER TRUE,$(MUDICONF)),)
 	MUDISRC += $(MUDILIB)/modules/src/sequencer/mudi_sequencer.c
 endif
+ifneq ($(findstring MUDI_USE_FOOTSWITCH TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/io/mudi_footswitch.c
+endif
 
 # Required include directories
 MUDIINC = $(MUDILIB)/modules/include

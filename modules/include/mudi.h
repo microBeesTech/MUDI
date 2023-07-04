@@ -71,4 +71,8 @@
 #if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
 #include "sequencer/mudi_sequencer.h"
 #endif
+
+#if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
+#include "io/mudi_footswitch.h"
+#endif
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

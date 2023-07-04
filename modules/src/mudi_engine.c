@@ -230,7 +230,10 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				break;
 			}
-
+			case(MUDI_MSG_CODE_FOOTSWITCH_EVENT): {
+				(*cb_ptr)(mm);
+				break;
+			}
 			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
 				if (config_ptr->debug.active) {
 				}
@@ -298,7 +301,9 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 #if defined(MUDI_USE_STORAGE) && MUDI_STORAGE_USE_24C256 == TRUE
 	mudi_eeprom_init();
 #endif
-
+#if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
+	mudi_footswitch_init();
+#endif
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -368,6 +373,9 @@ void mudi_engine_start() {
 #endif
 #if defined(MUDI_USE_STORAGE) && MUDI_STORAGE_USE_24C256 == TRUE
 	mudi_eeprom_start();
+#endif
+#if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
+	mudi_footswitch_start();
 #endif
 }
 

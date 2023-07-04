@@ -8,6 +8,14 @@
 #ifndef MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 #define MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 
+#if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
+typedef struct {
+	ioline_t footswitch_line;
+	uint8_t footswitch_polarity;
+	uint8_t footswitch_open_value;
+} mudi_footswitch_config_t;
+#endif
+
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 typedef struct {
 	PWMDriver * pwmDriver;
@@ -214,6 +222,9 @@ typedef struct {
 	mudi_play_status_t mudi_play_status;
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 	mudi_leds_config_t leds_config;
+#endif
+#if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
+	mudi_footswitch_config_t footswitch_config;
 #endif
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 	mudi_midi_serial_config_t midi_serial_config;
