@@ -24,39 +24,41 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 	chRegSetThreadName("leds_i2c_thread");
 
 	uint8_t rxbyte = 0;
-	uint8_t txbyte[24];
+	uint8_t txbyte[17];
 
 	while (1) {
 		/* Waiting for an interrupt.*/
 		msg_t msg = chBSemWaitTimeout(&leds_bsem, TIME_INFINITE);
 
-		i2cAcquireBus(config_ptr->leds_config.leds_i2cDriver);
+		if(msg == MSG_OK) {
+			i2cAcquireBus(config_ptr->leds_config.leds_i2cDriver);
 
-		if (deviceToUpdate == 255) {
-			//ALL Devices
+			if (deviceToUpdate == 255) {
+				//ALL Devices
 
-			for (uint8_t k = 0; k < config_ptr->leds_config.leds_i2c_devices_num; k++) {
-				for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
-					txbyte[0] = y;
-					if ((lp[k].leds_mode[y] == LED_MODE_ON) || (lp[k].leds_mode[y] == LED_MODE_OFF)) {
-						txbyte[1] = lp[k].leds_status[y];
-						i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[k].leds_device_address, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
+				for (uint8_t k = 0; k < config_ptr->leds_config.leds_i2c_devices_num; k++) {
+					for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
+						txbyte[0] = y;
+						if ((lp[k].leds_mode[y] == LED_MODE_ON) || (lp[k].leds_mode[y] == LED_MODE_OFF)) {
+							txbyte[1] = lp[k].leds_status[y];
+							i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[k].leds_device_address, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
+						}
 					}
 				}
 			}
-		}
-		else {
-			uint8_t transactionSize = (MAX_LEDS_NUM / 8) + 1;
-			txbyte[0] = 0;
+			else {
+				uint8_t transactionSize = (MAX_LEDS_NUM / 8) + 1;
+				txbyte[0] = 0;
 
-			for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
-				txbyte[1 + y] = lp[deviceToUpdate].leds_status[y];
+				for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
+					txbyte[1 + y] = lp[deviceToUpdate].leds_status[y];
+				}
+
+				i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
 			}
 
-			i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
+			i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
 		}
-
-		i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
 	}
 }
 
@@ -199,5 +201,6 @@ void mudi_leds_i2c_set_brightness(uint8_t lum) {
 
 void _mudi_leds_i2c_write(uint8_t deviceNum) {
 	deviceToUpdate = deviceNum;
+
 	chBSemSignal(&leds_bsem);
 }

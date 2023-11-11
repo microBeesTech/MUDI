@@ -32,7 +32,7 @@
 #define MT_SCALE_1_16				4.0f
 #define MT_SCALE_1_16T			6.0f
 #define MT_SCALE_1_32				8.0f
-#define MT_SCALE_1_32T				12.0f
+#define MT_SCALE_1_32T			12.0f
 
 #define MT_TAPS_2			2U
 #define MT_TAPS_3			3U

@@ -57,7 +57,7 @@ void _mudi_keybed_broadcast_note_off(uint8_t kNum) {
 
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
-	msg.msg_data[0] = MIDI_NOTE_OFF;
+	msg.msg_data[0] = MUDI_MIDI_NOTE_OFF;
 	msg.msg_data[1] = kNum;
 	msg.msg_len = 2;
 	mudi_engine_send_message(&msg, 1);
@@ -74,7 +74,7 @@ void _mudi_keybed_broadcast_note_on(uint8_t kNum) {
 
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
-	msg.msg_data[0] = MIDI_NOTE_ON;
+	msg.msg_data[0] = MUDI_MIDI_NOTE_ON;
 	msg.msg_data[1] = kNum;
 	msg.msg_len = 2;
 	msg.time = mudi_keys.key_time[kNum];
@@ -154,7 +154,7 @@ void _mudi_keybed_check_btnI(uint8_t btnNum, uint8_t btnValue) {
 	mudi_message_t msg;
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
-	msg.msg_data[0] = MIDI_CONTROL_CHANGE;
+	msg.msg_data[0] = MUDI_MIDI_CONTROL_CHANGE;
 	msg.msg_data[1] = btnNum;
 	msg.msg_data[2] = btnValue;
 	msg.msg_len = 3;

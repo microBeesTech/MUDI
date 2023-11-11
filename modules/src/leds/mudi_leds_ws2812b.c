@@ -29,7 +29,7 @@ static uint32_t mudi_leds_ws2812_frame_buffer[WS2812_BIT_N + 1]; /**< Buffer for
 static const stm32_dma_stream_t *dma;
 
 static THD_WORKING_AREA(leds_ws2812b_blink_thread_wa, 512);
-static THD_FUNCTION( leds_ws2812b_blink_thread, arg) {
+static THD_FUNCTION(leds_ws2812b_blink_thread, arg) {
 	(void)arg;
 	chRegSetThreadName("leds_ws2812b_blink_thread");
 

@@ -50,7 +50,7 @@ void _mudi_keybed_broadcast_note_off(uint8_t kNum) {
 
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
-	msg.msg_data[0] = MIDI_NOTE_OFF;
+	msg.msg_data[0] = MUDI_MIDI_NOTE_OFF;
 	msg.msg_data[1] = kNum;
 	msg.msg_len = 2;
 	mudi_engine_send_message(&msg, 1);
@@ -67,7 +67,7 @@ void _mudi_keybed_broadcast_note_on(uint8_t kNum) {
 
 	msg.sender = MUDI_KEYBED_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_KEYBED_EVENT;
-	msg.msg_data[0] = MIDI_NOTE_ON;
+	msg.msg_data[0] = MUDI_MIDI_NOTE_ON;
 	msg.msg_data[1] = kNum;
 	msg.msg_len = 2;
 	msg.time = mudi_keys.key_time[kNum];
@@ -134,14 +134,14 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 		uint8_t btnIndex = btn_num / 8;
 
 		if (palReadLine(config_ptr->keybed_config.in_lines[u]) == PAL_LOW) {
-			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] |= (1U << btn_num);
+			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] |= (1U << (btn_num % 8));
 		} else {
-			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] &= ~(1U << btn_num);
+			config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] &= ~(1U << (btn_num % 8));
 		}
 
 		if (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] != config_ptr->keybed_config.buttons.buttons_history_var[btnIndex]) {
 			time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
-			config_ptr->keybed_config.buttons.buttons_history_var[btnIndex] = config_ptr->keybed_config.buttons.buttons_status_var;
+			config_ptr->keybed_config.buttons.buttons_history_var[btnIndex] = config_ptr->keybed_config.buttons.buttons_status_var[btnIndex];
 			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] >> btn_num) & 0x01);
 		}
 	}
@@ -154,11 +154,10 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 void _mudi_keybed_check_btnI(uint8_t btnNum, uint8_t btnValue) {
 	mudi_message_t msg;
 	msg.sender = MUDI_KEYBED_MODULE_ID;
-	msg.messageCode = MUDI_MSG_CODE_CUSTOM_EVENT;
-	msg.msg_data[0] = MUDI_DGB_MSG_CODE_BUTTON;
-	msg.msg_data[1] = btnNum;
-	msg.msg_data[2] = btnValue;
-	msg.msg_len = 3;
+	msg.messageCode = MUDI_MSG_CODE_BUTTON_EVENT;
+	msg.msg_data[0] = btnNum;
+	msg.msg_data[1] = btnValue;
+	msg.msg_len = 2;
 	mudi_engine_send_message(&msg, 1);
 }
 

@@ -61,7 +61,7 @@ uint8_t mudi_utils_is_note_on_or_off(uint8_t status, uint8_t velocity) {
 }
 
 uint8_t mudi_utils_is_note_on(uint8_t status, uint8_t velocity) {
-	if (((status & 0xF0) == MIDI_NOTE_ON) && (velocity != 0)) {
+	if (((status & 0xF0) == MUDI_MIDI_NOTE_ON) && (velocity != 0)) {
 		return 1;
 	} else {
 		return 0;
@@ -69,7 +69,7 @@ uint8_t mudi_utils_is_note_on(uint8_t status, uint8_t velocity) {
 }
 
 uint8_t mudi_utils_is_note_off(uint8_t status, uint8_t velocity) {
-	if (((status & 0xF0) == MIDI_NOTE_OFF) || (((status & 0xF0) == MIDI_NOTE_ON) && (velocity == 0))) {
+	if (((status & 0xF0) == MUDI_MIDI_NOTE_OFF) || (((status & 0xF0) == MUDI_MIDI_NOTE_ON) && (velocity == 0))) {
 		return 1;
 	} else {
 		return 0;

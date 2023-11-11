@@ -52,7 +52,12 @@ void mudi_midi_usb_start() {
 	muc.midiusbdriver->deviceID = SYSEXCL_DEVID;
 
 	mduStart(muc.midiusbdriver, muc.midiusbcfg);
+	//usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
+
+	usbDisconnectBus(muc.midiusbcfg->usbp);
+	chThdSleepMilliseconds(1500);
 	usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
+	usbConnectBus(muc.midiusbcfg->usbp);
 
 	chThdSleepMilliseconds(500);
 
@@ -343,7 +348,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 		switch (pkt->b[0]) {
-		case (MIDI_TIMING_CLOCK): {
+		case (MUDI_MIDI_TIMING_CLOCK): {
 			mudi_transport_parse_timing_message(msg.sender);
 
 			msg.msg_data[0] = pkt->b[0];
@@ -351,7 +356,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			mudi_engine_send_message(&msg, 0);
 			break;
 		}
-		case (MIDI_START): {
+		case (MUDI_MIDI_START): {
 			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
 				mudi_transport_play(0);
 			}
@@ -361,7 +366,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			mudi_engine_send_message(&msg, 0);
 			break;
 		}
-		case (MIDI_STOP): {
+		case (MUDI_MIDI_STOP): {
 			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
 				mudi_transport_stop(1);
 			}
@@ -371,7 +376,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			mudi_engine_send_message(&msg, 0);
 			break;
 		}
-		case (MIDI_CONTINUE): {
+		case (MUDI_MIDI_CONTINUE): {
 			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
 				mudi_transport_play(0);
 			}
@@ -381,7 +386,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 			mudi_engine_send_message(&msg, 0);
 			break;
 		}
-		case (MIDI_SONG_POSITION): {
+		case (MUDI_MIDI_SONG_POSITION): {
 			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
 				mudi_transport_stop(1);
 			}

@@ -60,6 +60,10 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				break;
 			}
+			case (MUDI_MSG_CODE_BUTTON_EVENT): {
+				(*cb_ptr)(mm);
+				break;
+			}
 			case (MUDI_MSG_CODE_TRIG_IN_CLOCK_EVENT): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 				mudi_transport_parse_timing_message(mm->sender);
@@ -188,7 +192,7 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 			case (MUDI_MSG_CODE_KEYBED_EVENT): {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 
-				if ((mm->msg_data[0] == MIDI_NOTE_ON) || (mm->msg_data[0] == MIDI_NOTE_OFF)) {
+				if ((mm->msg_data[0] == MUDI_MIDI_NOTE_ON) || (mm->msg_data[0] == MUDI_MIDI_NOTE_OFF)) {
 					//Notes from Keybed start from 0 (that is the first key index)...
 					//1 - Apply offset board specific
 					mm->msg_data[1] = mm->msg_data[1] + config_ptr->keybed_config.keynum_offset;
@@ -304,6 +308,9 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 #if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
 	mudi_footswitch_init();
 #endif
+#if defined(MUDI_USE_INTERRUPT_BUTTONS) && MUDI_USE_INTERRUPT_BUTTONS == TRUE
+	mudi_interrupt_buttons_init();
+#endif
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -388,7 +395,7 @@ void mudi_engine_play_clean_on_hold_notes() {
 			mudi_message_t msg;
 			msg.sender = MUDI_ENGINE_MODULE_ID;
 			msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
-			msg.msg_data[0] = MIDI_NOTE_OFF | mudi_engine_get_midi_ch_for_source(MUDI_ENGINE_MODULE_ID);
+			msg.msg_data[0] = MUDI_MIDI_NOTE_OFF | mudi_engine_get_midi_ch_for_source(MUDI_ENGINE_MODULE_ID);
 			msg.msg_data[1] = config_ptr->mudi_play_status.playing_notes[y];
 			msg.msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
 			msg.msg_len = 3;

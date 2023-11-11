@@ -35,16 +35,18 @@ static THD_FUNCTION( eeprom_i2c_thread, arg) {
 		/* Waiting for an interrupt.*/
 		msg_t msg = chBSemWaitTimeout(&eeprom_bsem, TIME_INFINITE);
 
-		i2cAcquireBus(config_ptr->storage_config.storage_i2cDriver);
+		if(msg == MSG_OK) {
+			i2cAcquireBus(config_ptr->storage_config.storage_i2cDriver);
 
-		if (operation == OPERATION_READ) {
-			_mudi_eeprom_LowLevelRead(address, buffer, bytesLen);
-		}
-		else {
-			_mudi_eeprom_LowLevelWrite(address, buffer, bytesLen, eraseMod);
-		}
+			if (operation == OPERATION_READ) {
+				_mudi_eeprom_LowLevelRead(address, buffer, bytesLen);
+			}
+			else {
+				_mudi_eeprom_LowLevelWrite(address, buffer, bytesLen, eraseMod);
+			}
 
-		i2cReleaseBus(config_ptr->storage_config.storage_i2cDriver);
+			i2cReleaseBus(config_ptr->storage_config.storage_i2cDriver);
+		}
 	}
 }
 
@@ -60,7 +62,7 @@ void mudi_eeprom_start() {
 
 uint8_t _mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uint16_t readBytesLen) {
 	msg_t status = MSG_OK;
-	sysinterval_t tmo = TIME_MS2I(20);
+	sysinterval_t tmo = TIME_MS2I(50);
 
 	uint8_t readCmdBuffer[2];
 
@@ -115,7 +117,7 @@ uint8_t _mudi_eeprom_LowLevelRead(uint16_t readAddress, uint8_t *readBuffer, uin
 
 uint8_t _mudi_eeprom_LowLevelWrite(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode) {
 	msg_t status = MSG_OK;
-	sysinterval_t tmo = TIME_MS2I(20);
+	sysinterval_t tmo = TIME_MS2I(50);
 
 	uint8_t writeCmdBuffer[2 + MUDI_EEPROM_PAGE_SIZE];
 	uint16_t writeCounter = 0;

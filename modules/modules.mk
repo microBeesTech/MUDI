@@ -63,6 +63,9 @@ endif
 ifneq ($(findstring MUDI_USE_FOOTSWITCH TRUE,$(MUDICONF)),)
 	MUDISRC += $(MUDILIB)/modules/src/io/mudi_footswitch.c
 endif
+ifneq ($(findstring MUDI_USE_INTERRUPT_BUTTONS TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/io/mudi_interrupt_buttons.c
+endif
 
 # Required include directories
 MUDIINC = $(MUDILIB)/modules/include

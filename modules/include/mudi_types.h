@@ -8,6 +8,19 @@
 #ifndef MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 #define MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 
+
+#if defined(MUDI_USE_INTERRUPT_BUTTONS) && MUDI_USE_INTERRUPT_BUTTONS == TRUE
+typedef struct {
+	ioline_t button_lines[NUM_INT_BUTTONS_USED];
+	uint8_t button_active_value[NUM_INT_BUTTONS_USED];
+	uint8_t button_status[NUM_INT_BUTTONS_USED];
+	uint8_t button_ids[NUM_INT_BUTTONS_USED];
+	systime_t button_debounce_time[NUM_INT_BUTTONS_USED];
+
+} mudi_int_buttons_config_t;
+#endif
+
+
 #if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
 typedef struct {
 	ioline_t footswitch_line;
@@ -244,6 +257,9 @@ typedef struct {
 #endif
 #if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
 	mudi_sequencer_config_t sequencer_config;
+#endif
+#if defined(MUDI_USE_INTERRUPT_BUTTONS) && MUDI_USE_INTERRUPT_BUTTONS == TRUE
+	mudi_int_buttons_config_t int_buttons_config;
 #endif
 	uint8_t out_midi_channel; //0-15
 	uint8_t in_midi_channel; //0-15

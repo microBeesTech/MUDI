@@ -59,7 +59,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT;
 
 		switch (msp.serial_message[0]) {
-		case (MIDI_TIMING_CLOCK): {
+		case (MUDI_MIDI_TIMING_CLOCK): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			mudi_transport_parse_timing_message(msg.sender);
 
@@ -69,7 +69,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 #endif
 			break;
 		}
-		case (MIDI_START): {
+		case (MUDI_MIDI_START): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
@@ -82,7 +82,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 #endif
 			break;
 		}
-		case (MIDI_STOP): {
+		case (MUDI_MIDI_STOP): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
@@ -95,7 +95,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 #endif
 			break;
 		}
-		case (MIDI_CONTINUE): {
+		case (MUDI_MIDI_CONTINUE): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
@@ -108,7 +108,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 #endif
 			break;
 		}
-		case (MIDI_SONG_POSITION): {
+		case (MUDI_MIDI_SONG_POSITION): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {

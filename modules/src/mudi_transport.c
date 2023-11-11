@@ -45,8 +45,8 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 			msg.messageCode = MUDI_MSG_CODE_TRANSPORT_TICK_EVENT;
 			msg.msg_data[0] = tm >> 8;
 			msg.msg_data[1] = tm;
-			msg.msg_data[2] = config_ptr->transport_play.beats >> 8;
-			msg.msg_data[3] = config_ptr->transport_play.beats;
+			msg.msg_data[2] = 0;//config_ptr->transport_play.beats >> 8;
+			msg.msg_data[3] = 0;//config_ptr->transport_play.beats;
 			msg.msg_len = 4;
 			mudi_engine_send_message(&msg, 1);
 
@@ -91,7 +91,7 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 					//MIDI time clock message...
 					msg.sender = MUDI_TRANSPORT_MODULE_ID;
 					msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_CLOCK_EVENT;
-					msg.msg_data[0] = MIDI_TIMING_CLOCK;
+					msg.msg_data[0] = MUDI_MIDI_TIMING_CLOCK;
 					msg.msg_len = 1;
 					mudi_engine_send_message(&msg, 1);
 				}
@@ -335,7 +335,16 @@ int16_t mudi_transport_get_ticks_gap() {
 }
 
 void mudi_transport_set_sync_ppq(uint8_t sync_ppq) {
-	config_ptr->transport_config.sync_out_ppq = sync_ppq;
+
+	if ((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_TRIG) || (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_INT)) {
+		config_ptr->transport_config.sync_out_ppq = sync_ppq;
+		config_ptr->transport_config.sync_in_ppq = sync_ppq;
+	}
+	else {
+		config_ptr->transport_config.sync_out_ppq = MT_SYNC_PPQ_24;
+		config_ptr->transport_config.sync_in_ppq = MT_SYNC_PPQ_24;
+	}
+
 	//mudi_transport_reset();
 }
 
@@ -398,7 +407,7 @@ void mudi_transport_play(uint8_t immediate) {
 		//Sends MIDI Stop message
 		msg.sender = MUDI_TRANSPORT_MODULE_ID;
 		msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
-		msg.msg_data[0] = MIDI_START;
+		msg.msg_data[0] = MUDI_MIDI_START;
 		msg.msg_len = 1;
 		mudi_engine_send_message(&msg, 1);
 	}
@@ -441,7 +450,7 @@ void mudi_transport_stop(uint8_t safe) {
 			//Sends MIDI Stop message
 			msg.sender = MUDI_TRANSPORT_MODULE_ID;
 			msg.messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
-			msg.msg_data[0] = MIDI_STOP;
+			msg.msg_data[0] = MUDI_MIDI_STOP;
 			msg.msg_len = 1;
 			mudi_engine_send_message(&msg, 1);
 		}
@@ -453,6 +462,10 @@ void mudi_transport_pause() {
 }
 
 void mudi_transport_change_bpm(float bpm) {
+	if(bpm > MUDI_MAX_BPM) {
+		bpm = MUDI_MAX_BPM;
+	}
+
 	config_ptr->transport_play.bpm = bpm;
 	mudi_transport_configure_timer();
 }
