@@ -1,0 +1,27 @@
+/*
+ * mudi_rotary_encoders.h
+ *
+ *  Created on: 6 lug 2023
+ *      Author: carme
+ */
+
+#ifndef MODULES_INCLUDE_IO_MUDI_ROTARY_ENCODERS_H_
+#define MODULES_INCLUDE_IO_MUDI_ROTARY_ENCODERS_H_
+
+#define	MUDI_ROTARY_ENCODER_STATUS_IDLE					0U
+#define	MUDI_ROTARY_ENCODER_STATUS_INCREASING		1U
+#define	MUDI_ROTARY_ENCODER_STATUS_DECREASING		2U
+#define	MUDI_ROTARY_ENCODER_STATUS_MSG_SENT			3U
+
+#define MUDI_ROTARY_ENCODER_STYLE_OFF						0U
+#define MUDI_ROTARY_ENCODER_STYLE_SINGLE				1U
+#define MUDI_ROTARY_ENCODER_STYLE_VOLUME				2U
+#define MUDI_ROTARY_ENCODER_STYLE_PAN						3U
+
+#define	MUDI_ROTARY_ENCODER_UP									0U
+#define	MUDI_ROTARY_ENCODER_DOWN								1U
+
+void mudi_rotary_encoders_init(void);
+void mudi_rotary_encoders_start(void);
+
+#endif /* MODULES_INCLUDE_IO_MUDI_ROTARY_ENCODERS_H_ */

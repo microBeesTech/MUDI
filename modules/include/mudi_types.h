@@ -20,6 +20,23 @@ typedef struct {
 } mudi_int_buttons_config_t;
 #endif
 
+#if defined(MUDI_USE_ROTARY_ENCODERS) && MUDI_USE_ROTARY_ENCODERS == TRUE
+typedef struct {
+	ioline_t interrupt_line;
+	uint8_t num_encoders;
+	ioline_t enc_a_line;
+	ioline_t enc_b_line;
+} mudi_rotary_encoders_group_t;
+
+typedef struct {
+	mudi_rotary_encoders_group_t groups[8]; //max 8 groups of 8 encoders = 64 encoders total
+	uint8_t num_groups;
+	ioline_t mux_a_line;
+	ioline_t mux_b_line;
+	ioline_t mux_c_line;
+} mudi_rotary_encoders_config_t;
+#endif
+
 
 #if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
 typedef struct {
@@ -67,6 +84,7 @@ typedef struct {
 	uint8_t tap_messages;
 	ioline_t sync_in_clock_line;
 	ioline_t sync_in_gate_line;
+	uint8_t sync_in_gate_line_polarity;
 	ioline_t sync_out_clock_line;
 	ioline_t sync_out_gate_line;
 	uint8_t use_gate_start;
@@ -260,6 +278,9 @@ typedef struct {
 #endif
 #if defined(MUDI_USE_INTERRUPT_BUTTONS) && MUDI_USE_INTERRUPT_BUTTONS == TRUE
 	mudi_int_buttons_config_t int_buttons_config;
+#endif
+#if defined(MUDI_USE_ROTARY_ENCODERS) && MUDI_USE_ROTARY_ENCODERS == TRUE
+	mudi_rotary_encoders_config_t rotary_encoders_config;
 #endif
 	uint8_t out_midi_channel; //0-15
 	uint8_t in_midi_channel; //0-15

@@ -73,7 +73,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
-				mudi_transport_play(0);
+				mudi_transport_play(0, 1);
 			}
 
 			msg.msg_data[0] = msp.serial_message[0];
@@ -99,7 +99,7 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 			if((config_ptr->transport_config.use_midi_start == 1) &&
 					(config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_MIDI)) {
-				mudi_transport_play(0);
+				mudi_transport_play(0, 1);
 			}
 
 			msg.msg_data[0] = msp.serial_message[0];

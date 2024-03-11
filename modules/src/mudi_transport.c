@@ -38,6 +38,12 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 	if ((config_ptr->transport_play.status == MT_STATUS_PLAY) && (config_ptr->transport_play.synchronized)) {
 
 		if (!paused) {
+			if ((config_ptr->transport_config.sync_source != MT_SYNC_SOURCE_TRIG) &&
+					(config_ptr->transport_config.use_gate_start == 1))
+			{
+				mudi_transport_set_out_gate_line();
+			}
+
 			uint16_t tm = config_ptr->transport_play.ticks % MT_ENGINE_TPQN;
 
 			//******************** TICK MESSAGES ******************************
@@ -179,6 +185,7 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 			 msg.msg_len = 1;
 			 mudi_engine_send_message(&msg, 1);*/
 			palWriteLine(config_ptr->transport_config.sync_out_clock_line, 0);
+			mudi_transport_clear_out_gate_line();
 		}
 	}
 	chSysUnlockFromISR();
@@ -190,11 +197,15 @@ static void transport_engine_gateSyncCallBack(void *arg) {
 
 	uint8_t gate_level = !palReadLine(config_ptr->transport_config.sync_in_gate_line);
 
+	if(config_ptr->transport_config.sync_in_gate_line_polarity == 0) {
+		gate_level = palReadLine(config_ptr->transport_config.sync_in_gate_line);
+	}
+
 	if (gate_level) {
-		palClearLine(config_ptr->transport_config.sync_out_gate_line);
-		mudi_transport_play(0);
+		mudi_transport_clear_out_gate_line();
+		mudi_transport_play(0, 1);
 	} else {
-		palSetLine(config_ptr->transport_config.sync_out_gate_line);
+		mudi_transport_set_out_gate_line();
 		mudi_transport_stop(1);
 	}
 
@@ -366,7 +377,7 @@ uint8_t mudi_transport_isPlaying() {
 	return (config_ptr->transport_play.status == MT_STATUS_PLAY);
 }
 
-void mudi_transport_play(uint8_t immediate) {
+void mudi_transport_play(uint8_t immediate, uint8_t armed) {
 	config_ptr->transport_play.stopRequest = 0;
 
 	if (immediate) {
@@ -376,9 +387,12 @@ void mudi_transport_play(uint8_t immediate) {
 		switch (config_ptr->transport_config.sync_source) {
 		case (MT_SYNC_SOURCE_MIDI):
 		case (MT_SYNC_SOURCE_USB): {
-			if (config_ptr->transport_config.use_midi_start) {
+			config_ptr->transport_play.status = MT_STATUS_PLAY;
+
+			if (!config_ptr->transport_config.use_midi_start) {
 				config_ptr->transport_play.playArmed = 1;
-				config_ptr->transport_play.status = MT_STATUS_PLAY;
+			} else {
+				config_ptr->transport_play.playArmed = armed;
 			}
 			break;
 		}
@@ -386,10 +400,13 @@ void mudi_transport_play(uint8_t immediate) {
 			//Exclude the case when transport setting if @1PPS (in this case timer does not start)
 			//and modules are drived externally based on Clock signal
 			if (config_ptr->transport_config.sync_in_ppq > 1) {
-				//if (config_ptr->transport_config.use_gate_start) {
-				config_ptr->transport_play.playArmed = 1;
 				config_ptr->transport_play.status = MT_STATUS_PLAY;
-				//}
+
+				if (!config_ptr->transport_config.use_gate_start) {
+					config_ptr->transport_play.playArmed = 1;
+				} else {
+					config_ptr->transport_play.playArmed = armed;
+				}
 			}
 			break;
 		}
@@ -419,9 +436,9 @@ void mudi_transport_stop(uint8_t safe) {
 		switch (config_ptr->transport_config.sync_source) {
 		case (MT_SYNC_SOURCE_MIDI):
 		case (MT_SYNC_SOURCE_USB): {
-			if (config_ptr->transport_config.use_midi_start) {
+			//if (config_ptr->transport_config.use_midi_start) {
 				config_ptr->transport_play.stopRequest = 1;
-			}
+			//}
 			break;
 		}
 		case (MT_SYNC_SOURCE_TRIG): {
@@ -563,6 +580,24 @@ void mudi_transport_ensure_min_timer_interval() {
 
 	if (config_ptr->transport_play.scaled_bpm_interval < MT_ENGINE_MIN_INTERVAL) {
 		config_ptr->transport_play.scaled_bpm_interval = MT_ENGINE_MIN_INTERVAL;
+	}
+}
+
+void mudi_transport_set_out_gate_line() {
+	if(config_ptr->transport_config.sync_in_gate_line_polarity == 0) {
+		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 0);
+	}
+	else {
+		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 1);
+	}
+}
+
+void mudi_transport_clear_out_gate_line() {
+	if(config_ptr->transport_config.sync_in_gate_line_polarity == 0) {
+		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 1);
+	}
+	else {
+		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 0);
 	}
 }
 #endif

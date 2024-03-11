@@ -48,6 +48,10 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				break;
 			}
+			case(MUDI_MSG_CODE_ROTARY_ENCODER_EVENT): {
+				(*cb_ptr)(mm);
+				break;
+			}
 			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
 #if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
 				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
@@ -104,7 +108,7 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 #endif
 				}
 #endif
-				(*cb_ptr)(mm);
+				//(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT): {
@@ -311,6 +315,9 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 #if defined(MUDI_USE_INTERRUPT_BUTTONS) && MUDI_USE_INTERRUPT_BUTTONS == TRUE
 	mudi_interrupt_buttons_init();
 #endif
+#if defined(MUDI_USE_ROTARY_ENCODERS) && MUDI_USE_ROTARY_ENCODERS == TRUE
+	mudi_rotary_encoders_init();
+#endif
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -383,6 +390,9 @@ void mudi_engine_start() {
 #endif
 #if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
 	mudi_footswitch_start();
+#endif
+#if defined(MUDI_USE_ROTARY_ENCODERS) && MUDI_USE_ROTARY_ENCODERS == TRUE
+	mudi_rotary_encoders_start();
 #endif
 }
 

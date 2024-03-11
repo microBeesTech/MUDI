@@ -75,4 +75,14 @@
 #if defined(MUDI_USE_FOOTSWITCH) && MUDI_USE_FOOTSWITCH == TRUE
 #include "io/mudi_footswitch.h"
 #endif
+
+#if defined(MUDI_USE_INTERRUPT_BUTTONS) && MUDI_USE_INTERRUPT_BUTTONS == TRUE
+#include "io/mudi_interrupt_buttons.h"
+#endif
+
+#if defined(MUDI_USE_ROTARY_ENCODERS) && MUDI_USE_ROTARY_ENCODERS == TRUE
+#include "io/mudi_rotary_encoders.h"
+#endif
+
+
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

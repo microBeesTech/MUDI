@@ -66,6 +66,9 @@ endif
 ifneq ($(findstring MUDI_USE_INTERRUPT_BUTTONS TRUE,$(MUDICONF)),)
 	MUDISRC += $(MUDILIB)/modules/src/io/mudi_interrupt_buttons.c
 endif
+ifneq ($(findstring MUDI_USE_ROTARY_ENCODERS TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/io/mudi_rotary_encoders.c
+endif
 
 # Required include directories
 MUDIINC = $(MUDILIB)/modules/include

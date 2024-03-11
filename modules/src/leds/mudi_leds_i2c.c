@@ -33,6 +33,7 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 		if(msg == MSG_OK) {
 			i2cAcquireBus(config_ptr->leds_config.leds_i2cDriver);
 
+#if 1
 			if (deviceToUpdate == 255) {
 				//ALL Devices
 
@@ -56,6 +57,7 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 
 				i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
 			}
+#endif
 
 			i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
 		}
@@ -142,7 +144,6 @@ void mudi_leds_i2c_toggle_led(uint8_t deviceNum, uint8_t led_num) {
 }
 
 void mudi_leds_i2c_all_off(uint8_t deviceNum) {
-
 	for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
 		lp[deviceNum].leds_status[y] = 0;
 		lp[deviceNum].leds_device_address = config_ptr->leds_config.leds_i2c_addr[deviceNum];
@@ -151,7 +152,6 @@ void mudi_leds_i2c_all_off(uint8_t deviceNum) {
 }
 
 void mudi_leds_i2c_all_on(uint8_t deviceNum) {
-
 	for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
 		lp[deviceNum].leds_status[y] = 0xFF;
 		lp[deviceNum].leds_device_address = config_ptr->leds_config.leds_i2c_addr[deviceNum];
@@ -201,6 +201,5 @@ void mudi_leds_i2c_set_brightness(uint8_t lum) {
 
 void _mudi_leds_i2c_write(uint8_t deviceNum) {
 	deviceToUpdate = deviceNum;
-
 	chBSemSignal(&leds_bsem);
 }

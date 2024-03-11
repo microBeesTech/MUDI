@@ -263,6 +263,22 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		break;
 	case 0x3:
 		//0x3 3 Three-byte System Common messages like SPP, etc.
+		switch (pkt->b[0]) {
+		case (MUDI_MIDI_SONG_POSITION): {
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+				mudi_transport_stop(1);
+			}
+
+			msg.msg_data[0] = pkt->b[0];
+			msg.msg_data[1] = pkt->b[1];
+			msg.msg_data[2] = pkt->b[2];
+			msg.msg_len = 3;
+			mudi_engine_send_message(&msg, 0);
+			break;
+#endif
+		}
+		}
 		break;
 	case 0x4:
 		// SysEx Start Or Continue
@@ -358,7 +374,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		}
 		case (MUDI_MIDI_START): {
 			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
-				mudi_transport_play(0);
+				mudi_transport_play(0, 1);
 			}
 
 			msg.msg_data[0] = pkt->b[0];
@@ -378,23 +394,11 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t * pkt) {
 		}
 		case (MUDI_MIDI_CONTINUE): {
 			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
-				mudi_transport_play(0);
+				mudi_transport_play(0, 1);
 			}
 
 			msg.msg_data[0] = pkt->b[0];
 			msg.msg_len = 1;
-			mudi_engine_send_message(&msg, 0);
-			break;
-		}
-		case (MUDI_MIDI_SONG_POSITION): {
-			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
-				mudi_transport_stop(1);
-			}
-
-			msg.msg_data[0] = pkt->b[0];
-			msg.msg_data[1] = pkt->b[1];
-			msg.msg_data[2] = pkt->b[2];
-			msg.msg_len = 3;
 			mudi_engine_send_message(&msg, 0);
 			break;
 		}

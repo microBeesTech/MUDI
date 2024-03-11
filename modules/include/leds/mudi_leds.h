@@ -28,7 +28,7 @@
 #define LEDS_POLARITY_LOW					1U
 
 typedef struct {
-	uint32_t bar_period_ms;
+	uint32_t beat_period_ms;
 	uint8_t leds_status[MAX_LEDS_NUM / 8];
 	uint8_t leds_device_address;
 	uint8_t leds_ticks;
@@ -40,7 +40,7 @@ typedef struct {
 	uint8_t blue[MAX_LEDS_NUM];
 	uint8_t brightness[MAX_LEDS_NUM];
 	uint8_t history_brightness[MAX_LEDS_NUM];
-	uint8_t period[MAX_LEDS_NUM];
+	int8_t period[MAX_LEDS_NUM];
 } leds_play_t;
 
 #endif /* MUDI_MODULES_INCLUDE_LEDS_MUDI_LEDS_H_ */

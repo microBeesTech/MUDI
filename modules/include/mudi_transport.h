@@ -60,7 +60,7 @@ float mudi_transport_get_bpm(void);
 int16_t mudi_transport_get_ticks_gap(void);
 
 void mudi_transport_start(void);
-void mudi_transport_play(uint8_t immediate);
+void mudi_transport_play(uint8_t immediate, uint8_t armed);
 void mudi_transport_stop(uint8_t safe);
 void mudi_transport_pause(void);
 void mudi_transport_parse_timing_message(uint8_t sender);
@@ -70,5 +70,8 @@ void mudi_transport_reset(void);
 uint8_t mudi_transport_isPlaying(void);
 
 void mudi_transport_ensure_min_timer_interval(void);
+
+void mudi_transport_set_out_gate_line(void);
+void mudi_transport_clear_out_gate_line(void);
 
 #endif /* MODULES_TRANSPORT_SYNC_ENGINE_H_ */
