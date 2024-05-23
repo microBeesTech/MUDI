@@ -142,7 +142,7 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 		if (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] != config_ptr->keybed_config.buttons.buttons_history_var[btnIndex]) {
 			time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
 			config_ptr->keybed_config.buttons.buttons_history_var[btnIndex] = config_ptr->keybed_config.buttons.buttons_status_var[btnIndex];
-			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] >> btn_num) & 0x01);
+			_mudi_keybed_check_btnI(btn_num, (config_ptr->keybed_config.buttons.buttons_status_var[btnIndex] >> (btn_num % 8)) & 0x01);
 		}
 	}
 

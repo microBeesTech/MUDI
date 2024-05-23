@@ -8,6 +8,14 @@
 #ifndef MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 #define MUDI_MODULES_INCLUDE_MUDI_TYPES_H_
 
+#if defined(MUDI_USE_CHORD) && MUDI_USE_CHORD == TRUE
+typedef struct {
+	//Indicates the interval (in semitones) of a note from the fundamental (lowest note)
+	uint8_t intervals[MUDI_ARP_CHORD_MAX_NOTES];
+	uint8_t chord_len;
+	uint8_t lowest_note;
+} mudi_chord_t;
+#endif
 
 #if defined(MUDI_USE_INTERRUPT_BUTTONS) && MUDI_USE_INTERRUPT_BUTTONS == TRUE
 typedef struct {
@@ -85,6 +93,7 @@ typedef struct {
 	ioline_t sync_in_clock_line;
 	ioline_t sync_in_gate_line;
 	uint8_t sync_in_gate_line_polarity;
+	uint8_t sync_out_gate_line_polarity;
 	ioline_t sync_out_clock_line;
 	ioline_t sync_out_gate_line;
 	uint8_t use_gate_start;
@@ -108,6 +117,7 @@ typedef struct {
 	I2CDriver * leds_i2cDriver;
 	uint8_t leds_i2c_addr[8];
 	uint8_t leds_i2c_devices_num;
+	uint8_t leds_order[WS2812_LED_N];
 #endif
 } mudi_leds_config_t;
 
@@ -244,8 +254,18 @@ typedef struct {
 
 	uint16_t swing_ticks; //swing percentage * sequencer resolution
 	uint16_t gate_ticks; //gate percentage * sequencer resolution
+	uint16_t ticks_per_step;
+	uint8_t gate_percentage;
+	uint8_t swing_percentage;
 
+	uint8_t sustain_active;
 	mudi_play_stats_t stats;
+
+	uint8_t tap_status;
+
+#if defined(MUDI_USE_CHORD) && MUDI_USE_CHORD == TRUE
+	mudi_chord_t chord;
+#endif
 } mudi_play_status_t;
 
 typedef struct {
@@ -287,7 +307,7 @@ typedef struct {
 	uint8_t midi_thru_enabled;
 	int8_t transposition_in_midi_channel; //0-16 if(16) ---> use in_midi_channel
 
-	uint8_t note_transposition;
+	int8_t note_octave_transpose;
 
 	uint8_t machine_status;
 	uint8_t recording;

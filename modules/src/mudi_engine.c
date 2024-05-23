@@ -25,6 +25,8 @@ void _mudi_engine_play_reorder_arrays(void);
 void _mudi_engine_play_remove_note(uint8_t note, uint8_t source);
 void _mudi_engine_play_update_stats(mudi_message_t *mm);
 
+uint8_t ignore_keybed_event = 0;
+
 static THD_WORKING_AREA(waProcessMessageThread, 512);
 static THD_FUNCTION( ProcessMessageThread, arg) {
 	(void)arg;
@@ -39,8 +41,6 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 
 			switch (mm->messageCode) {
 			case (MUDI_MSG_CODE_START_BEAT_EVENT): {
-				//TODO inserire ricalcolo del fattore GATE (nel caso di random)
-				//config_ptr->mudi_play_status.gate_ticks;
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -48,19 +48,26 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				break;
 			}
-			case(MUDI_MSG_CODE_ROTARY_ENCODER_EVENT): {
+			case (MUDI_MSG_CODE_ROTARY_ENCODER_EVENT): {
+				(*cb_ptr)(mm);
+				break;
+			}
+			case (MUDI_MSG_CODE_TAP_RESETTED_EVENT): {
+				(*cb_ptr)(mm);
+				break;
+			}
+			case (MUDI_MSG_CODE_BPM_CHANGED_EVENT): {
 				(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_TRANSPORT_TICK_EVENT): {
-#if defined(MUDI_USE_SEQUENCER) && MUDI_USE_SEQUENCER == TRUE
-				uint16_t tick_number = mm->msg_data[0] << 8 | mm->msg_data[1];
-				mudi_sequencer_tick(tick_number);
-#endif
 				(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_TRANSPORT_STOP_EVENT): {
+#if defined(MUDI_USE_ARPEGGIATOR) && MUDI_USE_ARPEGGIATOR == TRUE
+				mudi_arp_reset();
+#endif
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -76,6 +83,7 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				break;
 			}
 			case (MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT): {
+
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 				mudi_midi_serial_send(mm);
 #endif
@@ -83,17 +91,34 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
 				mudi_midi_usb_send(mm);
 #endif
+
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 				//If message is Aftertouch check if we have to drive MOD voltage out
-				if ((mm->msg_data[0] == MIDI_CHANNEL_PRESSURE)) {
+				if ((mm->msg_data[0] == MUDI_MIDI_CHANNEL_PRESSURE)) {
 					if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_AFTERTOUCH) {
 						mudi_cv_set_mod_value(mm->msg_data[1]);
 					}
 				}
-				if ((mm->msg_data[0] == MIDI_PITCH_BEND)) {
+				if ((mm->msg_data[0] == MUDI_MIDI_PITCH_BEND)) {
 					mudi_cv_apply_pb_variation((mm->msg_data[2] << 7) | mm->msg_data[1]);
 				}
 #endif
+
+#if defined(MUDI_USE_CHORD) && MUDI_USE_CHORD == TRUE
+				if((mm->sender == MUDI_KEYBED_MODULE_ID) ||
+						(mm->sender == MUDI_ARPEGGIATOR_MODULE_ID)) {
+					//Chord applied only to KEYBED and ARPEGGIATOR notes
+					if(mudi_chord_is_enabled()) {
+						//9 - If CHORD mode enabled play chord notes...
+						if(mm->msg_data[0] == MUDI_MIDI_NOTE_ON) {
+							mudi_chord_play(mm->msg_data[1], mm->msg_data[2]);
+						} else {
+							mudi_chord_stop(mm->msg_data[1]);
+						}
+					}
+				}
+#endif
+
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -195,14 +220,25 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 			}
 			case (MUDI_MSG_CODE_KEYBED_EVENT): {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+				uint8_t play_this_note = 0;
 
-				if ((mm->msg_data[0] == MUDI_MIDI_NOTE_ON) || (mm->msg_data[0] == MUDI_MIDI_NOTE_OFF)) {
+				if (((mm->msg_data[0] == MUDI_MIDI_NOTE_ON) || (mm->msg_data[0] == MUDI_MIDI_NOTE_OFF)) && !ignore_keybed_event) {
 					//Notes from Keybed start from 0 (that is the first key index)...
-					//1 - Apply offset board specific
+					//1 - Apply board specific offset
 					mm->msg_data[1] = mm->msg_data[1] + config_ptr->keybed_config.keynum_offset;
 
 					//2 - Apply Note Transposition
-					mm->msg_data[1] = mm->msg_data[1] + config_ptr->note_transposition;
+					int16_t transposedNoteValue = mm->msg_data[1] + (config_ptr->note_octave_transpose * 12);
+
+					if (transposedNoteValue > 127) {
+						mm->msg_data[1] = 127;
+					}
+					else if (transposedNoteValue < 0) {
+						mm->msg_data[1] = 0;
+					}
+					else {
+						mm->msg_data[1] = transposedNoteValue;
+					}
 
 					//3 - Velocity calculation based on velocity curve setting
 					mm->msg_data[2] = mudi_utils_US2VelocityByte(chTimeI2US(mm->time));
@@ -212,22 +248,60 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 						mudi_engine_play_clean_on_hold_notes();
 					}
 
-					//5 - Process keybed event scanning for statistics, hold notes etc...
-					mudi_engine_play_process_keybed_event(mm);
+					switch (config_ptr->machine_status) {
+					case (ME_MODE_KEYBOARD): {
+						play_this_note = 1;
 
-#if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
-					//6 - If CV module is used... set PITCH, GATE and Modulation values according to configuration
-					mudi_engine_drive_cv(mm);
-#endif
-#if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
-					//7 - if MIDI SERIAL module is used, sends message
-					mudi_midi_serial_send(mm);
-#endif
+						//5 - Process keybed event scanning for statistics, hold notes etc...
+						mudi_engine_play_process_keybed_event(mm);
+						break;
+					}
+					case (ME_MODE_ARPEGGIATOR): {
+						play_this_note = 0;
 
-#if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
-					//8 - if USB module is used, sends message
-					mudi_midi_usb_send(mm);
-#endif
+						//5 - Process keybed event scanning for statistics, hold notes etc...
+						mudi_engine_play_process_keybed_event(mm);
+
+						break;
+					}
+					case (ME_MODE_SEQUENCER): {
+						switch (config_ptr->keybed_config.keybed_function) {
+						case (ME_KEYBED_FUNCTION_RECORD): {
+							play_this_note = 0;
+
+							if (mm->msg_data[0] == MUDI_MIDI_NOTE_ON) {
+								//TODO Add note to sequencer...
+							}
+							else {
+								//TODO
+							}
+							break;
+						}
+						case (ME_KEYBED_FUNCTION_TRANSPOSE): {
+							play_this_note = 0;
+
+							//5 - Transpose sequence notes... TODO
+							//mudi_sequence_transpose();
+
+							break;
+						}
+						case (ME_KEYBED_FUNCTION_PLAY_NOTES): {
+							play_this_note = 1;
+
+							//5 - Process keybed event scanning for statistics, hold notes etc...
+							mudi_engine_play_process_keybed_event(mm);
+							break;
+						}
+						}
+						break;
+					}
+					}
+
+					if (play_this_note) {
+						mm->sender = MUDI_KEYBED_MODULE_ID;
+						mm->messageCode = MUDI_MSG_CODE_MIDI_OUT_MSG_EVENT;
+						mudi_engine_send_message(mm, 0);
+					}
 				}
 				(*cb_ptr)(mm);
 #endif
@@ -238,13 +312,11 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				(*cb_ptr)(mm);
 				break;
 			}
-			case(MUDI_MSG_CODE_FOOTSWITCH_EVENT): {
+			case (MUDI_MSG_CODE_FOOTSWITCH_EVENT): {
 				(*cb_ptr)(mm);
 				break;
 			}
 			case (MUDI_MSG_CODE_CUSTOM_EVENT): {
-				if (config_ptr->debug.active) {
-				}
 				(*cb_ptr)(mm);
 				break;
 			}
@@ -257,6 +329,14 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 	}
 }
 
+void mudi_engine_ignore_keybed(uint8_t shouldIgnore) {
+	ignore_keybed_event = shouldIgnore;
+}
+
+void mudi_engine_change_status(uint8_t newStatus) {
+	config_ptr->machine_status = newStatus;
+}
+
 void mudi_engine_parse_sysex(uint8_t *msg, size_t size) {
 	(*sysex_cb_ptr)(msg, size);
 }
@@ -265,6 +345,7 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 	cb_ptr = ptr;
 	sysex_cb_ptr = sysex_ptr;
 	config_ptr = config;
+	ignore_keybed_event = 0;
 
 	chMBObjectInit(&filled_buffers, filled_buffers_queue, MUDI_MAILBOX_NUM_BUFFERS);
 	chMBObjectInit(&free_buffers, free_buffers_queue, MUDI_MAILBOX_NUM_BUFFERS);

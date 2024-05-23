@@ -8,15 +8,16 @@
 #ifndef MUDI_MODULES_INCLUDE_MUDI_ENGINE_H_
 #define MUDI_MODULES_INCLUDE_MUDI_ENGINE_H_
 
-#define ME_MODE_KEYBOARD		0U
-#define ME_MODE_SEQUENCER		1U
-#define ME_MODE_ARPEGGIATOR		2U
+#define ME_MODE_KEYBOARD								0U
+#define ME_MODE_SEQUENCER								1U
+#define ME_MODE_ARPEGGIATOR							2U
 
-#define ME_KEYBED_FUNCTION_PLAY_NOTES	0U
-#define ME_KEYBED_FUNCTION_TRANSPOSE	1U
+#define ME_KEYBED_FUNCTION_PLAY_NOTES		0U
+#define ME_KEYBED_FUNCTION_TRANSPOSE		1U
+#define ME_KEYBED_FUNCTION_RECORD				2U
 
-#define ME_NOTE_NOT_DRIVES_CV	0U
-#define ME_NOTE_DRIVES_CV		1U
+//#define ME_NOTE_NOT_DRIVES_CV						0U
+//#define ME_NOTE_DRIVES_CV								1U
 
 typedef struct {
 	uint8_t status;
@@ -46,5 +47,8 @@ void mudi_engine_hold_notes(void);
 void mudi_engine_change_transposition(int8_t delta);
 void mudi_engine_play_process_keybed_event(mudi_message_t *mm);
 void mudi_engine_drive_cv(mudi_message_t *mm);
+
+void mudi_engine_change_status(uint8_t newStatus);
+void mudi_engine_ignore_keybed(uint8_t shouldIgnore);
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_ENGINE_H_ */

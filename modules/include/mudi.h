@@ -84,5 +84,12 @@
 #include "io/mudi_rotary_encoders.h"
 #endif
 
+#if defined(MUDI_USE_ARPEGGIATOR) && MUDI_USE_ARPEGGIATOR == TRUE
+#include "arpeggiator/arpeggiator.h"
+#endif
+
+#if defined(MUDI_USE_CHORD) && MUDI_USE_CHORD == TRUE
+#include "chord/chord.h"
+#endif
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

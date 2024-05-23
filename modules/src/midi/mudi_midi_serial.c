@@ -26,17 +26,19 @@ static THD_FUNCTION(serial_midi_thread, arg) {
 	while (1) {
 		sdRead(config_ptr->midi_serial_config.serialDriver, &msp.serial_message[0], 1);
 
-		if (msp.serial_message[0] > 127) {
-			isMidiRunningStatus = 0;
-			//Is a STATUS MIDI Message
-			//Manage MIDI Message...
-			runningStatusByte = msp.serial_message[0];
-			mudi_midi_serial_manage_midi_message(isMidiRunningStatus, runningStatusByte);
-		} else {
-			//MIDI Running Status management...
-			isMidiRunningStatus = 1;
-			//Manage MIDI Message...
-			mudi_midi_serial_manage_midi_message(isMidiRunningStatus, runningStatusByte);
+		if(msp.serial_message[0] != 0) {
+			if (msp.serial_message[0] > 127) {
+				isMidiRunningStatus = 0;
+				//Is a STATUS MIDI Message
+				//Manage MIDI Message...
+				runningStatusByte = msp.serial_message[0];
+				mudi_midi_serial_manage_midi_message(isMidiRunningStatus, runningStatusByte);
+			} else {
+				//MIDI Running Status management...
+				isMidiRunningStatus = 1;
+				//Manage MIDI Message...
+				mudi_midi_serial_manage_midi_message(isMidiRunningStatus, runningStatusByte);
+			}
 		}
 	}
 }

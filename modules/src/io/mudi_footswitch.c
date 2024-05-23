@@ -24,6 +24,8 @@ static THD_FUNCTION(footswitch_thread, arg) {
 			footswitch_status = 1;
 		}
 
+		config_ptr->mudi_play_status.sustain_active = footswitch_status;
+
 		if(footswitch_status != footswitch_status_memory) {
 			footswitch_status_memory = footswitch_status;
 

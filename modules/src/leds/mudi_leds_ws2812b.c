@@ -197,8 +197,9 @@ void mudi_leds_ws2812b_configure_led(uint32_t led_number, uint8_t r, uint8_t g, 
 	lpws.leds_mode[led_number] = mode;
 }
 
-mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_number, uint8_t on_off) {
+mudi_leds_ws2812b_err_t mudi_leds_ws2812b_write_led(uint32_t led_index, uint8_t on_off) {
 	// Check for valid LED
+	uint8_t led_number = config_ptr->leds_config.leds_order[led_index];
 	if (led_number >= WS2812_LED_N)
 		return WS2812_LED_INVALID;
 

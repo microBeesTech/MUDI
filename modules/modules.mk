@@ -69,6 +69,12 @@ endif
 ifneq ($(findstring MUDI_USE_ROTARY_ENCODERS TRUE,$(MUDICONF)),)
 	MUDISRC += $(MUDILIB)/modules/src/io/mudi_rotary_encoders.c
 endif
+ifneq ($(findstring MUDI_USE_ARPEGGIATOR TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/arpeggiator/arpeggiator.c
+endif
+ifneq ($(findstring MUDI_USE_CHORD TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/chord/chord.c
+endif
 
 # Required include directories
 MUDIINC = $(MUDILIB)/modules/include

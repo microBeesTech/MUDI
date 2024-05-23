@@ -23,7 +23,7 @@
 //Ticks Per Quarter Note - Represents transport resolution
 #define MT_ENGINE_FREQUENCY			1000000U
 #define MT_ENGINE_DEFAULT_TAPS    	4U
-#define MT_ENGINE_MIN_INTERVAL    	220U
+#define MT_ENGINE_MIN_INTERVAL    	620U
 
 #define MT_SCALE_1_4				1.0f
 #define MT_SCALE_1_4T				1.5f
@@ -42,6 +42,14 @@
 #define MT_STATUS_RUNNING		1U
 #define MT_STATUS_STOP			2U
 #define MT_STATUS_PAUSE			3U
+
+#define MT_GATE_MODE_RANDOM								254U
+// other values for gate (from 1 to 100 define effective percentage)
+
+#define MT_SWING_MODE_RANDOM								254U
+// other values for swing (from 1 to 100 define effective percentage)
+
+#define MT_MIN_GATE_SWING_TICKS						4U
 
 void mudi_transport_init(void);
 
@@ -73,5 +81,11 @@ void mudi_transport_ensure_min_timer_interval(void);
 
 void mudi_transport_set_out_gate_line(void);
 void mudi_transport_clear_out_gate_line(void);
+
+void mudi_transport_set_gate_percentage(uint8_t value);
+void mudi_transport_set_swing_percentage(uint8_t value);
+
+void mudi_transport_manage_tap_pressed(void);
+void mudi_transport_check_tap_reset(void);
 
 #endif /* MODULES_TRANSPORT_SYNC_ENGINE_H_ */
