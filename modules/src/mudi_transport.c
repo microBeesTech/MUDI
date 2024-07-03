@@ -633,8 +633,9 @@ void mudi_transport_evaluate_bpm() {
 			if(config_ptr->transport_play.bpm != new_bpm)
 				mudi_transport_change_bpm(MUDI_MIN_BPM);
 		} else {
-			if(config_ptr->transport_play.bpm != new_bpm)
+			if((config_ptr->transport_play.bpm != new_bpm) && (config_ptr->transport_play.bpm != MUDI_MAX_BPM)) {
 				mudi_transport_change_bpm(MUDI_MAX_BPM);
+			}
 		}
 	}
 }
@@ -668,20 +669,24 @@ void mudi_transport_ensure_min_timer_interval() {
 }
 
 void mudi_transport_set_out_gate_line() {
-	if(config_ptr->transport_config.sync_out_gate_line_polarity == 0) {
-		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 0);
-	}
-	else {
-		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 1);
+	if(config_ptr->transport_config.use_gate_start) {
+		if(config_ptr->transport_config.sync_out_gate_line_polarity == 0) {
+			palWriteLine(config_ptr->transport_config.sync_out_gate_line, 0);
+		}
+		else {
+			palWriteLine(config_ptr->transport_config.sync_out_gate_line, 1);
+		}
 	}
 }
 
 void mudi_transport_clear_out_gate_line() {
-	if(config_ptr->transport_config.sync_out_gate_line_polarity == 0) {
-		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 1);
-	}
-	else {
-		palWriteLine(config_ptr->transport_config.sync_out_gate_line, 0);
+	if(config_ptr->transport_config.use_gate_start) {
+		if(config_ptr->transport_config.sync_out_gate_line_polarity == 0) {
+			palWriteLine(config_ptr->transport_config.sync_out_gate_line, 1);
+		}
+		else {
+			palWriteLine(config_ptr->transport_config.sync_out_gate_line, 0);
+		}
 	}
 }
 #endif

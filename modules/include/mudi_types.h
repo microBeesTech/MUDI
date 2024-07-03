@@ -101,6 +101,14 @@ typedef struct {
 } mudi_transport_config_t;
 
 typedef struct {
+#if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
+	UARTDriver * uartDriver;
+#endif
+	ioline_t dmx_tx_line;
+	ioline_t dmx_tx_enable_line;
+} mudi_dmx_config_t;
+
+typedef struct {
 	ioline_t leds_line_CS;
 	ioline_t leds_line_SDO;
 	ioline_t leds_line_SCLK;
@@ -271,6 +279,9 @@ typedef struct {
 typedef struct {
 	mudi_debug_t debug;
 	mudi_play_status_t mudi_play_status;
+#if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
+	mudi_dmx_config_t dmx_config;
+#endif
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 	mudi_leds_config_t leds_config;
 #endif

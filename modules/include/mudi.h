@@ -92,4 +92,14 @@
 #include "chord/chord.h"
 #endif
 
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	#if defined(MUDI_USE_LCD_ILI9341) && MUDI_USE_LCD_ILI9341 == TRUE
+		#include "lcd/ili9341/ili9341.h"
+	#endif
+#endif
+
+#if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
+#include "dmx/mudi_dmx.h"
+#endif
+
 #endif /* MUDI_MODULES_INCLUDE_MUDI_H_ */

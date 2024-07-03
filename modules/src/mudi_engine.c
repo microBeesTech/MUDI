@@ -399,6 +399,9 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 #if defined(MUDI_USE_ROTARY_ENCODERS) && MUDI_USE_ROTARY_ENCODERS == TRUE
 	mudi_rotary_encoders_init();
 #endif
+#if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
+	mudi_dmx_init();
+#endif
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -474,6 +477,9 @@ void mudi_engine_start() {
 #endif
 #if defined(MUDI_USE_ROTARY_ENCODERS) && MUDI_USE_ROTARY_ENCODERS == TRUE
 	mudi_rotary_encoders_start();
+#endif
+#if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
+	mudi_dmx_start();
 #endif
 }
 
