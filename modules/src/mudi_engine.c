@@ -27,6 +27,30 @@ void _mudi_engine_play_update_stats(mudi_message_t *mm);
 
 uint8_t ignore_keybed_event = 0;
 
+#if HAL_USE_WDG == TRUE
+/*
+ * Watchdog deadline set to more than one second (LSI=40000 / (64 * 1000)).
+ */
+static const WDGConfig wdgcfg = {
+  .pr           = STM32_IWDG_PR_64,
+  .rlr          = STM32_IWDG_RL(1000),
+#if STM32_IWDG_IS_WINDOWED
+  .winr         = STM32_IWDG_WIN_DISABLED,
+#endif
+};
+
+static THD_WORKING_AREA(wdg_thread_wa, 128);
+static THD_FUNCTION(wdg_thread, arg) {
+	(void) arg;
+	chRegSetThreadName("wdg_resetter");
+
+	while (1) {
+		wdgReset(&WDGD1);
+		chThdSleepMilliseconds(50);
+	}
+}
+#endif
+
 static THD_WORKING_AREA(waProcessMessageThread, 512);
 static THD_FUNCTION( ProcessMessageThread, arg) {
 	(void)arg;
@@ -102,6 +126,7 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 				if ((mm->msg_data[0] == MUDI_MIDI_PITCH_BEND)) {
 					mudi_cv_apply_pb_variation((mm->msg_data[2] << 7) | mm->msg_data[1]);
 				}
+				mudi_engine_drive_cv(mm);
 #endif
 
 #if defined(MUDI_USE_CHORD) && MUDI_USE_CHORD == TRUE
@@ -220,6 +245,9 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 			}
 			case (MUDI_MSG_CODE_KEYBED_EVENT): {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
+
+				(*cb_ptr)(mm);
+
 				uint8_t play_this_note = 0;
 
 				if (((mm->msg_data[0] == MUDI_MIDI_NOTE_ON) || (mm->msg_data[0] == MUDI_MIDI_NOTE_OFF)) && !ignore_keybed_event) {
@@ -303,7 +331,6 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 						mudi_engine_send_message(mm, 0);
 					}
 				}
-				(*cb_ptr)(mm);
 #endif
 				break;
 			}
@@ -402,6 +429,11 @@ void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t *config, void 
 #if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
 	mudi_dmx_init();
 #endif
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	#if defined(MUDI_USE_LCD_ILI9341) && MUDI_USE_LCD_ILI9341 == TRUE
+	ili9341_init();
+	#endif
+#endif
 }
 
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
@@ -480,6 +512,17 @@ void mudi_engine_start() {
 #endif
 #if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
 	mudi_dmx_start();
+#endif
+
+#if HAL_USE_WDG == TRUE
+	wdgStart(&WDGD1, &wdgcfg);
+	chThdCreateStatic(wdg_thread_wa, sizeof(wdg_thread_wa), NORMALPRIO, wdg_thread, NULL);
+#endif
+
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	#if defined(MUDI_USE_LCD_ILI9341) && MUDI_USE_LCD_ILI9341 == TRUE
+	ili9341_start();
+	#endif
 #endif
 }
 

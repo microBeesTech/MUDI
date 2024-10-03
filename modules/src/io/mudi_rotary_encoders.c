@@ -51,15 +51,17 @@ void _rotary_encoders_update_status() {
 				else if (elapsed < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
 					elapsed = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
 				}
-				mudi_message_t msg;
-				msg.sender = MUDI_ROTARY_ENCODERS_MODULE_ID;
-				msg.messageCode = MUDI_MSG_CODE_ROTARY_ENCODER_EVENT;
-				msg.msg_data[0] = current_enabled_encoder;
-				msg.msg_data[1] = current_enabled_group;
-				msg.msg_data[2] = MUDI_ROTARY_ENCODER_UP;
-				msg.msg_data[3] = elapsed;
-				msg.msg_len = 4;
-				mudi_engine_send_message(&msg, 1);
+				if(current_enabled_encoder < config_ptr->rotary_encoders_config.groups[current_enabled_group].num_encoders) {
+					mudi_message_t msg;
+					msg.sender = MUDI_ROTARY_ENCODERS_MODULE_ID;
+					msg.messageCode = MUDI_MSG_CODE_ROTARY_ENCODER_EVENT;
+					msg.msg_data[0] = current_enabled_encoder;
+					msg.msg_data[1] = current_enabled_group;
+					msg.msg_data[2] = MUDI_ROTARY_ENCODER_UP;
+					msg.msg_data[3] = elapsed;
+					msg.msg_len = 4;
+					mudi_engine_send_message(&msg, 1);
+				}
 				encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_MSG_SENT;
 			}
 		}
@@ -82,15 +84,17 @@ void _rotary_encoders_update_status() {
 				else if (elapsed < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
 					elapsed = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
 				}
-				mudi_message_t msg;
-				msg.sender = MUDI_ROTARY_ENCODERS_MODULE_ID;
-				msg.messageCode = MUDI_MSG_CODE_ROTARY_ENCODER_EVENT;
-				msg.msg_data[0] = current_enabled_encoder;
-				msg.msg_data[1] = current_enabled_group;
-				msg.msg_data[2] = MUDI_ROTARY_ENCODER_DOWN;
-				msg.msg_data[3] = elapsed;
-				msg.msg_len = 4;
-				mudi_engine_send_message(&msg, 1);
+				if(current_enabled_encoder < config_ptr->rotary_encoders_config.groups[current_enabled_group].num_encoders) {
+					mudi_message_t msg;
+					msg.sender = MUDI_ROTARY_ENCODERS_MODULE_ID;
+					msg.messageCode = MUDI_MSG_CODE_ROTARY_ENCODER_EVENT;
+					msg.msg_data[0] = current_enabled_encoder;
+					msg.msg_data[1] = current_enabled_group;
+					msg.msg_data[2] = MUDI_ROTARY_ENCODER_DOWN;
+					msg.msg_data[3] = elapsed;
+					msg.msg_len = 4;
+					mudi_engine_send_message(&msg, 1);
+				}
 				encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_MSG_SENT;
 			}
 		}

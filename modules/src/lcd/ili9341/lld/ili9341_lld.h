@@ -186,15 +186,11 @@ typedef struct ILI9341Driver ILI9341Driver;
 typedef struct ILI9341Config {
   SPIDriver     *spi;               /**< SPI driver used by ILI9341.*/
 #if (ILI9341_IM == ILI9341_IM_4LSI_1)
-  ioportid_t    dcx_port;           /**< <tt>D/!C</tt> signal port.*/
-  uint16_t      dcx_pad;            /**< <tt>D/!C</tt> signal pad.*/
+  ioline_t    dcx_line;
 #endif /* ILI9341_IM == * */ /* TODO: Add all modes.*/
 #if (ILI9341_USE_HARDWARE_RESET == TRUE)
-  ioportid_t    rst_port;           /**< <tt>RST</tt> signal port.*/
-  uint16_t      rst_pad;            /**< <tt>RST</tt> signal pad.*/
+  ioline_t    rst_line
 #endif
-
-
 } ILI9341Config;
 
 /**

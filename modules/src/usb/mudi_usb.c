@@ -52,7 +52,6 @@ void mudi_midi_usb_start() {
 	muc.midiusbdriver->deviceID = SYSEXCL_DEVID;
 
 	mduStart(muc.midiusbdriver, muc.midiusbcfg);
-	//usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
 
 	usbDisconnectBus(muc.midiusbcfg->usbp);
 	chThdSleepMilliseconds(1500);

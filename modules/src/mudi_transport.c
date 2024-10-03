@@ -47,6 +47,10 @@ static void transport_engine_timer_cb(GPTDriver *gptp) {
 				mudi_transport_set_out_gate_line();
 			}
 
+			if(config_ptr->transport_config.scale == 0) {
+				config_ptr->transport_config.scale = 1;
+			}
+
 			uint16_t tm = config_ptr->transport_play.ticks % ((uint8_t)(MT_ENGINE_TPQN / config_ptr->transport_config.scale));
 
 			//******************** TICK MESSAGES ******************************

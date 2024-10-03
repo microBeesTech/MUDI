@@ -276,6 +276,18 @@ typedef struct {
 #endif
 } mudi_play_status_t;
 
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	#if defined(MUDI_USE_LCD_ILI9341) && MUDI_USE_LCD_ILI9341 == TRUE
+	typedef struct {
+	  SPIDriver     *spi;               /**< SPI driver used by ILI9341.*/
+		ioline_t line_dcx;
+		ioline_t line_reset;
+		PWMDriver * bl_pwmDriver;
+		uint8_t bl_pwmChannel;
+	} mudi_lcd_config_f;
+	#endif
+#endif
+
 typedef struct {
 	mudi_debug_t debug;
 	mudi_play_status_t mudi_play_status;
@@ -323,6 +335,11 @@ typedef struct {
 	uint8_t machine_status;
 	uint8_t recording;
 
+#if defined(MUDI_USE_LCD) && MUDI_USE_LCD == TRUE
+	#if defined(MUDI_USE_LCD_ILI9341) && MUDI_USE_LCD_ILI9341 == TRUE
+	mudi_lcd_config_f lcd_config;
+	#endif
+#endif
 } mudi_config_t;
 
 #endif /* MUDI_MODULES_INCLUDE_MUDI_TYPES_H_ */

@@ -119,7 +119,11 @@ void mudi_cv_set_pitch_value(uint8_t ref_note) {
 	}
 	}
 
-	int32_t tuned_duty = cv2_duty + (ltable_1[relative_note]);
+	int32_t tuned_duty = cv2_duty;
+
+	if(relative_note >= 0) {
+		tuned_duty = cv2_duty + (ltable_1[relative_note]);
+	}
 
 	if (tuned_duty >= 0) {
 		cv2_duty = tuned_duty;

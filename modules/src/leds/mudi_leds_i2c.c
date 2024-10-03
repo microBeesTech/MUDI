@@ -28,12 +28,16 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 
 	while (1) {
 		/* Waiting for an interrupt.*/
-		msg_t msg = chBSemWaitTimeout(&leds_bsem, TIME_INFINITE);
+		//msg_t msg = chBSemWaitTimeout(&leds_bsem, TIME_INFINITE);
+		msg_t msg = chBSemWaitTimeout(&leds_bsem, TIME_MS2I(100));
 
 		if(msg == MSG_OK) {
+			chSysLock();
+
+			msg_t resp = 0;
+
 			i2cAcquireBus(config_ptr->leds_config.leds_i2cDriver);
 
-#if 1
 			if (deviceToUpdate == 255) {
 				//ALL Devices
 
@@ -42,7 +46,7 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 						txbyte[0] = y;
 						if ((lp[k].leds_mode[y] == LED_MODE_ON) || (lp[k].leds_mode[y] == LED_MODE_OFF)) {
 							txbyte[1] = lp[k].leds_status[y];
-							i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[k].leds_device_address, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
+							resp = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[k].leds_device_address, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
 						}
 					}
 				}
@@ -55,11 +59,16 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 					txbyte[1 + y] = lp[deviceToUpdate].leds_status[y];
 				}
 
-				i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
+				resp = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
 			}
-#endif
 
 			i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
+
+			if(resp == MSG_TIMEOUT) {
+				i2c_lld_start(&I2CD1);
+			}
+
+			chSysUnlock();
 		}
 	}
 }

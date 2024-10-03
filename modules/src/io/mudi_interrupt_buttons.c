@@ -9,7 +9,7 @@
 
 extern mudi_config_t *config_ptr;
 
-static void interruptButtonCallBack(void *arg) {
+void interruptButtonCallBack(void *arg) {
 	uint8_t button_index = (uint8_t)arg;
 
 	chSysLockFromISR();

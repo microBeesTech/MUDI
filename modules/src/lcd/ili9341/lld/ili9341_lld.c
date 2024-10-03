@@ -299,8 +299,10 @@ void ili9341WriteCommand(ILI9341Driver *driverp, uint8_t cmd) {
   osalDbgAssert(driverp->state == ILI9341_ACTIVE, "invalid state");
 
   driverp->value = cmd;
-  palClearPad(driverp->config->dcx_port, driverp->config->dcx_pad);  /* !Cmd */
+  palClearLine(driverp->config->dcx_line);  /* !Cmd */
+  palClearLine(LINE_LCD_CS);
   spiSend(driverp->config->spi, 1, &driverp->value);
+  palSetLine(LINE_LCD_CS);
 }
 
 /**
@@ -319,8 +321,10 @@ void ili9341WriteByte(ILI9341Driver *driverp, uint8_t value) {
   osalDbgAssert(driverp->state == ILI9341_ACTIVE, "invalid state");
 
   driverp->value = value;
-  palSetPad(driverp->config->dcx_port, driverp->config->dcx_pad);  /* Data */
+  palClearLine(driverp->config->dcx_line);  /* Data */
+  palClearLine(LINE_LCD_CS);
   spiSend(driverp->config->spi, 1, &driverp->value);
+  palSetLine(LINE_LCD_CS);
 }
 
 /**
@@ -340,8 +344,10 @@ uint8_t ili9341ReadByte(ILI9341Driver *driverp) {
   osalDbgCheck(driverp != NULL);
   osalDbgAssert(driverp->state == ILI9341_ACTIVE, "invalid state");
 
-  palSetPad(driverp->config->dcx_port, driverp->config->dcx_pad);  /* Data */
+  palSetLine(driverp->config->dcx_line);  /* Data */
+  palClearLine(LINE_LCD_CS);
   spiReceive(driverp->config->spi, 1, &driverp->value);
+  palSetLine(LINE_LCD_CS);
   return driverp->value;
 }
 
@@ -364,8 +370,10 @@ void ili9341WriteChunk(ILI9341Driver *driverp, const uint8_t chunk[],
   osalDbgAssert(driverp->state == ILI9341_ACTIVE, "invalid state");
 
   if (length != 0) {
-    palSetPad(driverp->config->dcx_port, driverp->config->dcx_pad);  /* Data */
+    palSetLine(driverp->config->dcx_line);  /* Data */
+    palClearLine(LINE_LCD_CS);
     spiSend(driverp->config->spi, length, chunk);
+    palSetLine(LINE_LCD_CS);
   }
 }
 
@@ -388,8 +396,10 @@ void ili9341ReadChunk(ILI9341Driver *driverp, uint8_t chunk[],
   osalDbgAssert(driverp->state == ILI9341_ACTIVE, "invalid state");
 
   if (length != 0) {
-    palSetPad(driverp->config->dcx_port, driverp->config->dcx_pad);  /* Data */
+    palSetLine(driverp->config->dcx_line);  /* Data */
+    palClearLine(LINE_LCD_CS);
     spiReceive(driverp->config->spi, length, chunk);
+    palSetLine(LINE_LCD_CS);
   }
 }
 
