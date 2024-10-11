@@ -622,23 +622,25 @@ void mudi_transport_evaluate_bpm() {
 		sync_in_period = ((0xFFFFFFFF - config_ptr->transport_play.sync_in_message_time) + config_ptr->transport_play.sync_in_message_time);
 	}
 
-	config_ptr->transport_play.sync_in_message_time = timestamp;
+	if(sync_in_period > 0) {
+		config_ptr->transport_play.sync_in_message_time = timestamp;
 
-	float new_bpm = ((((float) chTimeS2I(60)) / sync_in_period));
+		float new_bpm = ((((float) chTimeS2I(60)) / sync_in_period));
 
-	if ((new_bpm >= MUDI_MIN_BPM) && (new_bpm <= MUDI_MAX_BPM)) {
-		float bpm_delta = new_bpm - config_ptr->transport_play.bpm;
+		if ((new_bpm >= MUDI_MIN_BPM) && (new_bpm <= MUDI_MAX_BPM)) {
+			float bpm_delta = new_bpm - config_ptr->transport_play.bpm;
 
-		if (fabs(bpm_delta) < 500) {
-			mudi_transport_change_bpm(new_bpm);
-		}
-	} else {
-		if(new_bpm < MUDI_MIN_BPM) {
-			if(config_ptr->transport_play.bpm != new_bpm)
-				mudi_transport_change_bpm(MUDI_MIN_BPM);
+			if (fabs(bpm_delta) < 500) {
+				mudi_transport_change_bpm(new_bpm);
+			}
 		} else {
-			if((config_ptr->transport_play.bpm != new_bpm) && (config_ptr->transport_play.bpm != MUDI_MAX_BPM)) {
-				mudi_transport_change_bpm(MUDI_MAX_BPM);
+			if(new_bpm < MUDI_MIN_BPM) {
+				if(config_ptr->transport_play.bpm != new_bpm)
+					mudi_transport_change_bpm(MUDI_MIN_BPM);
+			} else {
+				if((config_ptr->transport_play.bpm != new_bpm) && (config_ptr->transport_play.bpm != MUDI_MAX_BPM)) {
+					mudi_transport_change_bpm(MUDI_MAX_BPM);
+				}
 			}
 		}
 	}
@@ -657,15 +659,17 @@ void mudi_transport_configure_timer() {
 
 	gptChangeInterval(config_ptr->transport_config.gptDriver, config_ptr->transport_play.scaled_bpm_interval);
 
+#if 0
 	msg.sender = MUDI_TRANSPORT_MODULE_ID;
 	msg.messageCode = MUDI_MSG_CODE_BPM_CHANGED_EVENT;
 	msg.msg_len = 0;
 	mudi_engine_send_message(&msg, 1);
+#endif
 }
 
 void mudi_transport_ensure_min_timer_interval() {
 	//config_ptr->transport_play.scaled_bpm_interval = (float) config_ptr->transport_play.main_bpm_interval / config_ptr->transport_config.scale;
-	config_ptr->transport_play.scaled_bpm_interval = (float) config_ptr->transport_play.main_bpm_interval;
+	config_ptr->transport_play.scaled_bpm_interval = config_ptr->transport_play.main_bpm_interval;
 
 	if (config_ptr->transport_play.scaled_bpm_interval < MT_ENGINE_MIN_INTERVAL) {
 		config_ptr->transport_play.scaled_bpm_interval = MT_ENGINE_MIN_INTERVAL;
