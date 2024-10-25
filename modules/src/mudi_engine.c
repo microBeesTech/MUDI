@@ -255,7 +255,7 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 					mm->msg_data[1] = mm->msg_data[1] + config_ptr->keybed_config.keynum_offset;
 
 					//2 - Apply Note Transposition
-					int16_t transposedNoteValue = mm->msg_data[1] + (config_ptr->note_octave_transpose * 12);
+					int16_t transposedNoteValue = mm->msg_data[1] + (config_ptr->note_octave_transpose * 12) + config_ptr->note_transpose;
 
 					if (transposedNoteValue > 127) {
 						mm->msg_data[1] = 127;
@@ -274,6 +274,9 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 					if (config_ptr->mudi_play_status.stats.playing_notes_count == 0) {
 						mudi_engine_play_clean_on_hold_notes();
 					}
+
+					//5 - set configured MIDI OUT Channel
+					mm->msg_data[0] += config_ptr->out_midi_channel;
 
 					switch (config_ptr->machine_status) {
 					case (ME_MODE_KEYBOARD): {

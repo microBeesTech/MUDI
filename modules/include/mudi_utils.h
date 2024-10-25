@@ -34,4 +34,12 @@ uint8_t mudi_utils_is_arpeggiator_playing(void);
 int mudi_utils_strtoba(const char* str, void* buf);
 uint32_t mudi_utils_crc32(uint32_t crc, const void* buf, size_t len);
 
+uint8_t mudi_utils_timediv_to_byte(float timediv);
+float mudi_utils_byte_to_timediv(uint8_t byte);
+
+void mudi_utils_analogToMidiPitchBend16Bit(uint16_t analogValue, uint8_t *lsb, uint8_t *msb);
+void mudi_utils_analogToMidiPitchBend8Bit(uint8_t analogValue, uint8_t *lsb, uint8_t *msb);
+void mudi_utils_analogToMidiPitchBend15Bit(uint16_t analogValue, uint8_t *lsb, uint8_t *msb);
+void mudi_utils_analogToMidiPitchBend14Bit(uint16_t value14, uint8_t *lsb, uint8_t *msb);
+
 #endif /* MUDI_MODULES_INCLUDE_MUDI_UTILS_H_ */

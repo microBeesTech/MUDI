@@ -331,6 +331,7 @@ typedef struct {
 	int8_t transposition_in_midi_channel; //0-16 if(16) ---> use in_midi_channel
 
 	int8_t note_octave_transpose;
+	int8_t note_transpose;
 
 	uint8_t machine_status;
 	uint8_t recording;

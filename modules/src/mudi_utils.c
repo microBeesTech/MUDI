@@ -306,3 +306,101 @@ uint32_t mudi_utils_crc32(uint32_t crc, const void* buf, size_t len) {
 	return crc ^ ~0U;
 
 }
+
+uint8_t mudi_utils_timediv_to_byte(float timediv) {
+	uint8_t out = 0;
+
+	if(timediv == MT_SCALE_1_4) {
+		out = 0;
+	} else if (timediv == MT_SCALE_1_4T) {
+		out = 1;
+	} else if (timediv == MT_SCALE_1_8) {
+		out = 2;
+	} else if (timediv == MT_SCALE_1_8T) {
+		out = 3;
+	} else if (timediv == MT_SCALE_1_16) {
+		out = 4;
+	} else if (timediv == MT_SCALE_1_16T) {
+		out = 5;
+	} else if (timediv == MT_SCALE_1_32) {
+		out = 6;
+	} else if (timediv == MT_SCALE_1_32T) {
+		out = 7;
+	}
+
+	return out;
+}
+
+float mudi_utils_byte_to_timediv(uint8_t byte) {
+	float out = 0;
+
+	switch(byte){
+	case(0): {
+		out = MT_SCALE_1_4;
+		break;
+	}
+	case(1): {
+		out = MT_SCALE_1_4T;
+		break;
+	}
+	case(2): {
+		out = MT_SCALE_1_8;
+		break;
+	}
+	case(3): {
+		out = MT_SCALE_1_8T;
+		break;
+	}
+	case(4): {
+		out = MT_SCALE_1_16;
+		break;
+	}
+	case(5): {
+		out = MT_SCALE_1_16T;
+		break;
+	}
+	case(6): {
+		out = MT_SCALE_1_32;
+		break;
+	}
+	case(7): {
+		out = MT_SCALE_1_32T;
+		break;
+	}
+	}
+
+	return out;
+}
+
+void mudi_utils_analogToMidiPitchBend16Bit(uint16_t analogValue, uint8_t *lsb, uint8_t *msb) {
+    // Riduci il valore da 0-65535 a 0-16383
+    uint16_t midiValue = (analogValue * 16383) / 65535;
+
+    // Estrai LSB e MSB
+    *lsb = midiValue & 0x7F;        // LSB: i 7 bit meno significativi
+    *msb = (midiValue >> 7) & 0x7F; // MSB: i 7 bit successivi
+}
+
+void mudi_utils_analogToMidiPitchBend8Bit(uint8_t analogValue, uint8_t *lsb, uint8_t *msb) {
+    // Riduci il valore da 0-255 a 0-16383
+    uint16_t midiValue = (analogValue * 16383) / 255;
+
+    // Estrai LSB e MSB
+    *lsb = midiValue & 0x7F;        // LSB: i 7 bit meno significativi
+    *msb = (midiValue >> 7) & 0x7F; // MSB: i 7 bit successivi
+}
+
+void mudi_utils_analogToMidiPitchBend15Bit(uint16_t analogValue, uint8_t *lsb, uint8_t *msb) {
+    // Riduci il valore da 0-32767 a 0-16383
+    uint16_t midiValue = (analogValue * 16383) / 32767;
+
+    // Estrai LSB e MSB
+    *lsb = midiValue & 0x7F;        // LSB: i 7 bit meno significativi
+    *msb = (midiValue >> 7) & 0x7F; // MSB: i 7 bit successivi
+}
+
+void mudi_utils_analogToMidiPitchBend14Bit(uint16_t value14, uint8_t *lsb, uint8_t *msb) {
+    // Estrae LSB e MSB dai 14 bit del valore
+    *lsb = value14 & 0x7F;        // LSB: i 7 bit meno significativi
+    *msb = (value14 >> 7) & 0x7F; // MSB: i 7 bit successivi
+}
