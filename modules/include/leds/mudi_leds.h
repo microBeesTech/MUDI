@@ -10,10 +10,10 @@
 
 #define LED_MODE_OFF             		0U
 #define LED_MODE_ON             		1U
-#define LED_MODE_PULSE							2U
+#define LED_MODE_PULSE					2U
 #define LED_MODE_BLINK		      		3U
 #define LED_MODE_FIXED		      		4U
-#define LED_MODE_ONESHOT          	5U
+#define LED_MODE_ONESHOT          	    5U
 
 #define LED_PERIOD_2		            2U
 #define LED_PERIOD_4		            4U
@@ -22,10 +22,10 @@
 #define LED_PERIOD_24		            24U
 #define LED_PERIOD_32		            32U
 
-#define MAX_LEDS_NUM								128U
+#define MAX_LEDS_NUM					128U
 
-#define LEDS_POLARITY_HIGH					0U
-#define LEDS_POLARITY_LOW					1U
+#define LEDS_POLARITY_HIGH				0U
+#define LEDS_POLARITY_LOW				1U
 
 typedef struct {
 	uint32_t beat_period_ms;

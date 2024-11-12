@@ -604,7 +604,7 @@ void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) 
 	config_ptr->mudi_play_status.playing_vel[playing_num] = velocity;
 	config_ptr->mudi_play_status.playing_order[playing_num] = playing_num;
 	config_ptr->mudi_play_status.playing_notes_status[playing_num] = KEY_MK_STATE;
-	config_ptr->mudi_play_status.playing_notes_offset[playing_num] = 0;
+	config_ptr->mudi_play_status.playing_notes_offset[playing_num] = config_ptr->note_transpose;
 
 	config_ptr->mudi_play_status.stats.playing_notes_count++;
 #else
@@ -645,19 +645,14 @@ void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	uint8_t deleteNoteOrder = -1;
 
-	uint8_t playing_count = config_ptr->mudi_play_status.stats.playing_notes_count;
-
 	for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
-		if (config_ptr->mudi_play_status.playing_notes[y] == (note - config_ptr->mudi_play_status.playing_notes_offset[y])) {
+	    int8_t transposeDelta = config_ptr->note_octave_transpose - config_ptr->mudi_play_status.playing_notes_offset[y];
 
-			//updates note in order to send correct NOTE_OFF event
-			note -= config_ptr->mudi_play_status.playing_notes_offset[y];
+        if (config_ptr->mudi_play_status.playing_notes[y] == (note - (transposeDelta * 12))) {
 
 			if (config_ptr->keybed_config.hold) {
 				//Don't remove the note... Mark as ON_HOLD
-				config_ptr->mudi_play_status.playing_notes_status[y] =
-				KEY_ON_HOLD_STATE;
-				//}
+				config_ptr->mudi_play_status.playing_notes_status[y] = KEY_ON_HOLD_STATE;
 			}
 			else {
 				//Saves the Note Order

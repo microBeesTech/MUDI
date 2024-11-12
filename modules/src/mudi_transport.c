@@ -356,18 +356,21 @@ void mudi_transport_set_sync_source(uint8_t sync_source, uint8_t sync_ppq) {
 	case (MT_SYNC_SOURCE_MIDI):
 	case (MT_SYNC_SOURCE_USB): {
 		config_ptr->transport_config.sync_in_ppq = 24;
+	    config_ptr->transport_config.sync_out_ppq = sync_ppq;
 		break;
 	}
 	case (MT_SYNC_SOURCE_TRIG): {
 		config_ptr->transport_config.sync_in_ppq = sync_ppq;
+	    config_ptr->transport_config.sync_out_ppq = sync_ppq;
 		break;
 	}
 	case (MT_SYNC_SOURCE_INT): {
+	    config_ptr->transport_config.sync_out_ppq = sync_ppq;
 		break;
 	}
 	}
 
-	config_ptr->transport_config.sync_out_ppq = sync_ppq;
+	//config_ptr->transport_config.sync_out_ppq = sync_ppq;
 	mudi_transport_reset();
 }
 
@@ -385,16 +388,16 @@ int16_t mudi_transport_get_ticks_gap() {
 
 void mudi_transport_set_sync_ppq(uint8_t sync_ppq) {
 
-	if ((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_TRIG) || (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_INT)) {
-		config_ptr->transport_config.sync_out_ppq = sync_ppq;
-		config_ptr->transport_config.sync_in_ppq = sync_ppq;
-	}
-	else {
-		config_ptr->transport_config.sync_out_ppq = MT_SYNC_PPQ_24;
-		config_ptr->transport_config.sync_in_ppq = MT_SYNC_PPQ_24;
-	}
+  if ((config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_TRIG) || (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_INT)) {
+      config_ptr->transport_config.sync_out_ppq = sync_ppq;
+      config_ptr->transport_config.sync_in_ppq = sync_ppq;
+  }
+  else {
+      config_ptr->transport_config.sync_out_ppq = sync_ppq;
+      config_ptr->transport_config.sync_in_ppq = MT_SYNC_PPQ_24;
+  }
 
-	//mudi_transport_reset();
+  //mudi_transport_reset();
 }
 
 void mudi_transport_set_taps(uint8_t tap_count) {

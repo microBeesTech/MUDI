@@ -55,8 +55,9 @@ void mudi_midi_usb_start() {
 
 	usbDisconnectBus(muc.midiusbcfg->usbp);
 	chThdSleepMilliseconds(1500);
-	usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
-	usbConnectBus(muc.midiusbcfg->usbp);
+
+    usbStart(muc.midiusbcfg->usbp, muc.usbconfig);
+    usbConnectBus(muc.midiusbcfg->usbp);
 
 	chThdSleepMilliseconds(500);
 
