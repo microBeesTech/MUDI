@@ -34,6 +34,11 @@ typedef struct {
 	uint8_t num_encoders;
 	ioline_t enc_a_line;
 	ioline_t enc_b_line;
+	uint8_t encoder_status[8];
+	uint8_t encoder_line_a_status[8];
+	uint8_t encoder_line_b_status[8];
+	time_msecs_t encoder_line_a_time[8];
+	time_msecs_t encoder_line_b_time[8];
 } mudi_rotary_encoders_group_t;
 
 typedef struct {
