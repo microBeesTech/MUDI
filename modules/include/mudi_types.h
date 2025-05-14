@@ -111,6 +111,7 @@ typedef struct {
 #endif
 	ioline_t dmx_tx_line;
 	ioline_t dmx_tx_enable_line;
+	uint8_t af_num;
 } mudi_dmx_config_t;
 
 typedef struct {
@@ -121,6 +122,7 @@ typedef struct {
 	uint8_t leds_polarity;
 	uint8_t leds_brightness;
 	uint8_t leds_num;
+	uint8_t leds_order[WS2812_LED_N];
 #if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
 	PWMDriver * leds_pwmDriver;
 	uint8_t leds_pwmDriver_channel;
@@ -130,7 +132,6 @@ typedef struct {
 	I2CDriver * leds_i2cDriver;
 	uint8_t leds_i2c_addr[8];
 	uint8_t leds_i2c_devices_num;
-	uint8_t leds_order[WS2812_LED_N];
 #endif
 } mudi_leds_config_t;
 

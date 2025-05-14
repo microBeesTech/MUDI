@@ -315,6 +315,10 @@ void mudi_transport_set_swing_percentage(uint8_t value) {
 }
 
 void mudi_transport_set_scale(float scale) {
+	if(scale <= 1) {
+		scale = 1;
+	}
+
 	config_ptr->transport_config.scale = scale;
 
 	config_ptr->mudi_play_status.ticks_per_step = MT_ENGINE_TPQN / scale;
@@ -338,15 +342,19 @@ void _mudi_transport_recalc_gate_ticks() {
 }
 
 void _mudi_transport_recalc_swing_ticks() {
+	if(config_ptr->mudi_play_status.swing_percentage < 50) {
+		config_ptr->mudi_play_status.swing_percentage = 50;
+	}
+
 	if (config_ptr->mudi_play_status.swing_percentage == MT_SWING_MODE_RANDOM) {
 		srand(chTimeI2MS(chVTGetSystemTimeX()));
 		config_ptr->mudi_play_status.swing_ticks = (rand() % config_ptr->mudi_play_status.ticks_per_step);
 	} else {
-		config_ptr->mudi_play_status.swing_ticks = config_ptr->mudi_play_status.ticks_per_step * ((float) config_ptr->mudi_play_status.swing_percentage / 100);
+		config_ptr->mudi_play_status.swing_ticks = config_ptr->mudi_play_status.ticks_per_step * ((float) (config_ptr->mudi_play_status.swing_percentage - 50) / 100);
 	}
-	if(config_ptr->mudi_play_status.swing_ticks > (MT_MIN_GATE_SWING_TICKS - 4)) {
-		config_ptr->mudi_play_status.swing_ticks = (MT_MIN_GATE_SWING_TICKS - 4);
-	}
+	//if(config_ptr->mudi_play_status.swing_ticks > (MT_MIN_GATE_SWING_TICKS - 4)) {
+		//config_ptr->mudi_play_status.swing_ticks = (MT_MIN_GATE_SWING_TICKS - 4);
+	//}
 }
 
 void mudi_transport_set_sync_source(uint8_t sync_source, uint8_t sync_ppq) {

@@ -2,133 +2,115 @@
 
 extern mudi_config_t *config_ptr;
 
-UARTConfig uart_cfg = {
-  NULL,
-  NULL,
-  NULL,
-  NULL,
-  NULL,
-  NULL,
-  250000,
-  0,
-  USART_CR2_LINEN | USART_CR2_STOP_1,
-  0
-};
+static uint8_t dmx_buffer[1 + DMX_CHANNELS]; // Start code + 512 canali
+static binary_semaphore_t dmx_tx_sem;
+static uint8_t sequence;
 
-static uint8_t dmx_universe_buffer[512]; /**< Buffer for a dmx universe */
+void _mudi_dmx_send_frame(void);
 
-uint8_t dmx_state_counter;
-uint8_t dmx_state;
-uint16_t dmx_transmitting_channel;
-
-#if 0
-#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
-static void gpt_dmx_send_cb(GPTDriver *gptp) {
-	(void) gptp;
-
-	chSysLockFromISR();
-
-	switch(dmx_state) {
-	case(DMX_STATE_SPACE_FOR_BREAK): {
-		if(dmx_state_counter == DMX_BREAK_LENGTH) {
-			dmx_state_counter = 0;
-			dmx_state = DMX_STATE_MARK_AFTER_BREAK;
-		} else {
-			palClearLine(config_ptr->dmx_config.dmx_tx_line);
-			dmx_state_counter++;
-		}
-		break;
-	}
-	case(DMX_STATE_MARK_AFTER_BREAK): {
-		if(dmx_state_counter == DMX_MARK_AFTER_BREAK_LENGTH) {
-			dmx_state_counter = 0;
-			dmx_state = DMX_STATE_DATA_CHANNEL;
-		} else {
-			palSetLine(config_ptr->dmx_config.dmx_tx_line);
-			dmx_state_counter++;
-		}
-		break;
-	}
-	case(DMX_STATE_DATA_CHANNEL): {
-		if(dmx_state_counter == 12) {
-			dmx_state_counter = 0;
-			dmx_transmitting_channel++;
-			if(dmx_transmitting_channel == 512) {
-				dmx_state = DMX_STATE_SPACE_FOR_BREAK;
-				dmx_transmitting_channel = 0;
-			}
-		} else {
-			switch(dmx_state_counter) {
-			case(0): {
-				//Start Time (1 slot)
-				palClearLine(config_ptr->dmx_config.dmx_tx_line);
-				break;
-			}
-			case 1 ... 8: {
-				//palWriteLine(config_ptr->dmx_config.dmx_tx_line, ((dmx_universe_buffer[dmx_transmitting_channel] >> (dmx_state_counter - 1)) & 0x01));
-				palSetLine(config_ptr->dmx_config.dmx_tx_line);
-				//dmx channel bits
-				break;
-			}
-			case 9 ... 10: {
-				//STOP Bits (2 slots)
-				palSetLine(config_ptr->dmx_config.dmx_tx_line);
-				break;
-			}
-			case 11 : {
-				//MARK TIME BETWEEN SLOTS
-				palSetLine(config_ptr->dmx_config.dmx_tx_line);
-				break;
-			}
-			}
-			dmx_state_counter++;
-		}
-		break;
-	}
-	}
-
-	chSysUnlockFromISR();
+static void _mudi_dmx_txend(UARTDriver *uartp) {
+	(void)uartp;
+	palClearLine(config_ptr->dmx_config.dmx_tx_line);
+	palClearLine(config_ptr->dmx_config.dmx_tx_enable_line); // DE disattivo
+	chBSemSignalI(&dmx_tx_sem); // Segnala al thread
 }
 
-static const GPTConfig gpt_dmx_timer_cfg = { 1000000, /* timer clock.*/
-																						 gpt_dmx_send_cb, /* Timer callback.*/
-																						 0, 0 };
-#endif
-#endif
+UARTConfig dmx_uart_cfg = {.txend2_cb = _mudi_dmx_txend,   // Usata per disattivare il DE
+		.speed = DMX_BAUDRATE, .cr2 = USART_CR2_STOP_1, .cr1 = 0, .cr3 = 0, };
+
+static THD_WORKING_AREA(waThreadDMX, 2048);static THD_FUNCTION(ThreadDMX, arg) {
+
+	(void)arg;
+	chRegSetThreadName("DMX Sender");
+
+	mudi_dmx_init();
+
+	while (true) {
+		_mudi_dmx_send_frame();
+		chThdSleepMilliseconds(30);
+	}
+}
 
 void mudi_dmx_init() {
-	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_OUTPUT_PUSHPULL);
-	palSetLineMode(config_ptr->dmx_config.dmx_tx_enable_line, PAL_MODE_OUTPUT_PUSHPULL);
-
-	palSetLine(config_ptr->dmx_config.dmx_tx_line);
-	palSetLine(config_ptr->dmx_config.dmx_tx_enable_line);
-
-	dmx_state = DMX_STATE_SPACE_FOR_BREAK;
-	dmx_state_counter = 0;
-	dmx_transmitting_channel = 0;
-
 	mudi_dmx_blackout();
+
+	// Inizializza GPIO per DE
+	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_OUTPUT_PUSHPULL);
+	palClearLine(config_ptr->dmx_config.dmx_tx_line); // DE disattivo
+
+	// Inizializza semaforo (rilasciato = 0)
+	chBSemObjectInit(&dmx_tx_sem, false);
+
+	// Start code = 0
+	dmx_buffer[0] = 0x00;
+
 }
 
 void mudi_dmx_start(void) {
-#if 0
-	#if defined(HAL_USE_GPT) && HAL_USE_GPT == TRUE
-	gptStart(config_ptr->dmx_config.gptDriver, &gpt_dmx_timer_cfg);
-	gptStartContinuous(config_ptr->dmx_config.gptDriver, 4); //250kHz
-#endif
-#endif
-
-	uartStart(config_ptr->dmx_config.uartDriver, &uart_cfg);
+	// Avvia USART
+	uartStop(config_ptr->dmx_config.uartDriver);
+	uartStart(config_ptr->dmx_config.uartDriver, &dmx_uart_cfg);
+	chThdCreateStatic(waThreadDMX, sizeof(waThreadDMX), NORMALPRIO + 1, ThreadDMX, NULL);
 }
 
-void mudi_dmx_set_channel(uint16_t channel_num, uint8_t channel_value) {
-	if(channel_num < 512) {
-		dmx_universe_buffer[channel_num] = channel_value;
+void _mudi_dmx_send_frame(void) {
+	// 1. Aspetta eventuale invio precedente (non bloccante se già segnalato)
+	chBSemWait(&dmx_tx_sem);
+
+	// 2. Configura la porta TX in modalita GPIO PUSHPULL per mandare BREAK e MAB
+	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_OUTPUT_PUSHPULL);
+
+	// 3. BREAK
+	palClearLine(config_ptr->dmx_config.dmx_tx_line);
+	chThdSleepMicroseconds(DMX_BREAK_TIME_US);
+
+	// 4. MAB
+	palSetLine(config_ptr->dmx_config.dmx_tx_line);
+	chThdSleepMicroseconds(DMX_MAB_TIME_US);
+
+	// 4. COnfigura la porta in UART Mode
+	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_ALTERNATE(config_ptr->dmx_config.af_num));
+
+	// 5. Attiva DE
+	palSetLine(config_ptr->dmx_config.dmx_tx_enable_line);
+
+	// 6. Invia il frame
+	uartStartSend(&UARTD6, sizeof(dmx_buffer), dmx_buffer);
+
+	if (sequence == 0)
+		sequence = 1;
+	artnetSendDmx("192.168.50.214", 0, &dmx_buffer[1], 512, false, sequence++);
+
+}
+
+void mudi_dmx_set_channel(uint8_t is16Bit, uint16_t channel_num, uint16_t fine_channel_num, uint16_t channel_value) {
+
+	if (is16Bit == 1) {
+		uint8_t msbByte = (uint8_t)(channel_value >> 8);
+		uint8_t lsbByte = (uint8_t)(channel_value & 0xFF);
+		dmx_buffer[1 + channel_num] = msbByte;
+		dmx_buffer[1 + fine_channel_num] = lsbByte;
+	}
+	else {
+		dmx_buffer[1 + channel_num] = channel_value;
 	}
 }
 
 void mudi_dmx_blackout() {
-	for (uint16_t i = 0; i < 512; i++) {
-		dmx_universe_buffer[i] = 0;
+	for (uint16_t i = 0; i <= DMX_CHANNELS; i++) {
+		dmx_buffer[i] = 0;
+	}
+}
+
+uint16_t mudi_dmx_get_channelValue(uint8_t is16Bit, uint16_t channel_num, uint16_t fine_channel_num) {
+	if (is16Bit == 1) {
+		uint8_t msbByte = dmx_buffer[1 + channel_num];
+		uint8_t lsbByte = dmx_buffer[1 + fine_channel_num];
+
+		uint16_t retValue = (msbByte << 8) | lsbByte;
+		return retValue;
+	}
+	else {
+		return (uint16_t) dmx_buffer[1 + channel_num];
 	}
 }

@@ -11,6 +11,8 @@
 #define MUDI_LEDS_MINIMUM_BRIGHTNESS   	5U
 #define MUDI_LEDS_MAXIMUM_BRIGHTNESS   	45U
 
+#include "mudi_leds.h"
+
 typedef enum {
     WS2812_SUCCESS      = 0x00,     /**< Operation completeed successfully */
     WS2812_LED_INVALID,             /**< Attempted to index an invalid LED (@ref WS2812_N_LEDS) */

@@ -77,6 +77,10 @@ static THD_FUNCTION(leds_ws2812b_blink_thread, arg) {
 	}
 }
 
+static void dmaCompleteCallback(void *p, uint32_t flags) {
+    (void)p;
+}
+
 void mudi_leds_ws2812b_toggle_led(uint8_t led_num) {
 	uint8_t position = led_num / 8;
 
@@ -154,15 +158,22 @@ void mudi_leds_ws2812b_init() {
 	}
 
 	// Configure DMA
-	dma = dmaStreamAlloc(WS2812_DMA_STREAM, 10, NULL, NULL);
+	dma = dmaStreamAlloc(WS2812_DMA_STREAM, 10, dmaCompleteCallback, NULL);
+
 #if (STM32_DMA_SUPPORTS_DMAMUX == TRUE)
 	dmaSetRequestSource(dma, config_ptr->leds_config.leds_pwmDriver_dma_req_source);
 #endif
 	dmaStreamSetPeripheral(dma, &(config_ptr->leds_config.leds_pwmDriver->tim->CCR[config_ptr->leds_config.leds_pwmDriver_channel]));
 	dmaStreamSetMemory0(dma, mudi_leds_ws2812_frame_buffer);
-	dmaStreamSetTransactionSize(dma, WS2812_BIT_N);                    		//WS2812_BIT_N
+	dmaStreamSetTransactionSize(dma, WS2812_BIT_N);
 
-	dmaStreamSetMode(dma, STM32_DMA_CR_DIR_M2P | STM32_DMA_CR_PSIZE_WORD | STM32_DMA_CR_MSIZE_WORD | STM32_DMA_CR_MINC | STM32_DMA_CR_PL(3) | STM32_DMA_CR_CIRC);
+	dmaStreamSetMode(dma,
+									 STM32_DMA_CR_DIR_M2P |
+									 STM32_DMA_CR_PSIZE_WORD | STM32_DMA_CR_MSIZE_WORD |
+									 STM32_DMA_CR_MINC |
+									 STM32_DMA_CR_PL(3) |
+									 STM32_DMA_CR_CIRC | STM32_DMA_CR_CHSEL(WS2812_DMA_CHANNEL));
+
 }
 
 void mudi_leds_ws2812b_start(void) {

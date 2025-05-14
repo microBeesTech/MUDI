@@ -81,9 +81,9 @@ ifneq ($(findstring MUDI_USE_LCD TRUE,$(MUDICONF)),)
 		MUDISRC += $(MUDILIB)/modules/src/lcd/ili9341/lld/ili9341_lld.c
 	endif
 endif
-#ifneq ($(findstring MUDI_USE_DMX TRUE,$(MUDICONF)),)
-#	MUDISRC += $(MUDILIB)/modules/src/dmx/mudi_dmx.c
-#endif
+ifneq ($(findstring MUDI_USE_DMX TRUE,$(MUDICONF)),)
+	MUDISRC += $(MUDILIB)/modules/src/dmx/mudi_dmx.c
+endif
 
 # Required include directories
 MUDIINC = $(MUDILIB)/modules/include

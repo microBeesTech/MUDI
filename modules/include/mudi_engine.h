@@ -35,7 +35,7 @@ typedef struct {
 
 
 void mudi_engine_init(void (*ptr)(mudi_message_t*), mudi_config_t* config, void (*sysex_ptr)(uint8_t*, size_t));
-void mudi_engine_start(void);
+void mudi_engine_start(uint8_t startUSB);
 void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext);
 void mudi_engine_parse_sysex(uint8_t* msg, size_t size);
 

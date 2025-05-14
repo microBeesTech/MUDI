@@ -22,7 +22,7 @@ void (*sysex_cb_ptr)(uint8_t*, size_t);
 
 void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source);
 void _mudi_engine_play_reorder_arrays(void);
-void _mudi_engine_play_remove_note(uint8_t note, uint8_t source);
+void _mudi_engine_play_remove_note(mudi_message_t*);
 void _mudi_engine_play_update_stats(mudi_message_t *mm);
 
 uint8_t ignore_keybed_event = 0;
@@ -31,17 +31,15 @@ uint8_t ignore_keybed_event = 0;
 /*
  * Watchdog deadline set to more than one second (LSI=40000 / (64 * 1000)).
  */
-static const WDGConfig wdgcfg = {
-  .pr           = STM32_IWDG_PR_64,
-  .rlr          = STM32_IWDG_RL(1000),
+static const WDGConfig wdgcfg = {.pr = STM32_IWDG_PR_64, .rlr = STM32_IWDG_RL(1000),
 #if STM32_IWDG_IS_WINDOWED
-  .winr         = STM32_IWDG_WIN_DISABLED,
+																	.winr = STM32_IWDG_WIN_DISABLED,
 #endif
-};
+		};
 
 static THD_WORKING_AREA(wdg_thread_wa, 128);
 static THD_FUNCTION(wdg_thread, arg) {
-	(void) arg;
+	(void)arg;
 	chRegSetThreadName("wdg_resetter");
 
 	while (1) {
@@ -474,9 +472,11 @@ void mudi_engine_send_message(mudi_message_t *mm, uint8_t interruptContext) {
 	config_ptr->debug.mailboxes_free_cnt = chMBGetFreeCountI(&filled_buffers);
 }
 
-void mudi_engine_start() {
+void mudi_engine_start(uint8_t startUSB) {
 #if defined(MUDI_USE_MIDI_USB) && MUDI_USE_MIDI_USB == TRUE
-	mudi_midi_usb_start();
+	if(startUSB == 1) {
+		mudi_midi_usb_start();
+	}
 #endif
 
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
@@ -641,14 +641,16 @@ void _mudi_engine_play_reorder_arrays() {
 	}
 }
 
-void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
+void _mudi_engine_play_remove_note(mudi_message_t* mm) {
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	uint8_t deleteNoteOrder = -1;
 
 	for (uint8_t y = 0; y < MUDI_KEYBOARD_POLIPHONY; y++) {
-	    int8_t transposeDelta = config_ptr->note_octave_transpose - config_ptr->mudi_play_status.playing_notes_offset[y];
+		int8_t transposeDelta = config_ptr->note_octave_transpose - config_ptr->mudi_play_status.playing_notes_offset[y];
 
-        if (config_ptr->mudi_play_status.playing_notes[y] == (note - (transposeDelta * 12))) {
+		if (config_ptr->mudi_play_status.playing_notes[y] == (mm->msg_data[1] - (transposeDelta * 12))) {
+
+			mm->msg_data[1] = mm->msg_data[1] - (transposeDelta * 12);
 
 			if (config_ptr->keybed_config.hold) {
 				//Don't remove the note... Mark as ON_HOLD
@@ -681,8 +683,7 @@ void _mudi_engine_play_remove_note(uint8_t note, uint8_t source) {
 		}
 	}
 #else
-	(void)note;
-	(void)source;
+	(void)mm;
 #endif
 }
 
@@ -727,7 +728,7 @@ void mudi_engine_play_process_keybed_event(mudi_message_t *mm) {
 	else if (mudi_utils_is_note_off(mm->msg_data[0], mm->msg_data[2])) {
 		mm->msg_data[2] = config_ptr->keybed_config.velocity_noteoff_value;
 
-		_mudi_engine_play_remove_note(mm->msg_data[1], mm->sender);
+		_mudi_engine_play_remove_note(mm);
 	}
 
 	_mudi_engine_play_update_stats(mm);

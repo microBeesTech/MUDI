@@ -339,3 +339,7 @@ void mudi_utils_analogToMidiPitchBend14Bit(uint16_t value14, uint8_t *lsb, uint8
     *lsb = value14 & 0x7F;        // LSB: i 7 bit meno significativi
     *msb = (value14 >> 7) & 0x7F; // MSB: i 7 bit successivi
 }
+
+bool mudi_utils_isPowerOfTwo(unsigned int n) {
+	return (n != 0) && ((n & (n - 1)) == 0);
+}

@@ -22,7 +22,7 @@
 #define LED_PERIOD_24		            24U
 #define LED_PERIOD_32		            32U
 
-#define MAX_LEDS_NUM					128U
+#define MAX_LEDS_NUM								128U
 
 #define LEDS_POLARITY_HIGH				0U
 #define LEDS_POLARITY_LOW				1U

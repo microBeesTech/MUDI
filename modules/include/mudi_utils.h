@@ -39,4 +39,5 @@ void mudi_utils_analogToMidiPitchBend8Bit(uint8_t analogValue, uint8_t *lsb, uin
 void mudi_utils_analogToMidiPitchBend15Bit(uint16_t analogValue, uint8_t *lsb, uint8_t *msb);
 void mudi_utils_analogToMidiPitchBend14Bit(uint16_t value14, uint8_t *lsb, uint8_t *msb);
 
+bool mudi_utils_isPowerOfTwo(unsigned int n);
 #endif /* MUDI_MODULES_INCLUDE_MUDI_UTILS_H_ */

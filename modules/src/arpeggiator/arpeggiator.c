@@ -75,9 +75,11 @@ void mudi_arp_manage_tick_message(uint8_t tick_number) {
 			_mudi_arp_play_next_note();
 		}
 	} else {
-		uint8_t noteOffTick = config_ptr->mudi_play_status.gate_ticks + play_at_tick - 2;
-		if (noteOffTick > (config_ptr->mudi_play_status.ticks_per_step - 1))
-			noteOffTick = (config_ptr->mudi_play_status.ticks_per_step - 1);
+		uint8_t noteOffTick = config_ptr->mudi_play_status.gate_ticks + play_at_tick;
+
+		if (noteOffTick > config_ptr->mudi_play_status.ticks_per_step)
+			noteOffTick = config_ptr->mudi_play_status.ticks_per_step;
+
 		if ((tick_number == noteOffTick)) {
 			if (arp_num_notes_active > 0) {
 				if (arp_note_number != 0xFF) {
