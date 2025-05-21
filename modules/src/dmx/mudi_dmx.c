@@ -5,6 +5,7 @@ extern mudi_config_t *config_ptr;
 static uint8_t dmx_buffer[1 + DMX_CHANNELS]; // Start code + 512 canali
 static binary_semaphore_t dmx_tx_sem;
 static uint8_t sequence;
+static mutex_t dmx_buffer_mutex;
 
 void _mudi_dmx_send_frame(void);
 
@@ -12,6 +13,11 @@ static void _mudi_dmx_txend(UARTDriver *uartp) {
 	(void)uartp;
 	palClearLine(config_ptr->dmx_config.dmx_tx_line);
 	palClearLine(config_ptr->dmx_config.dmx_tx_enable_line); // DE disattivo
+
+	if (sequence == 0)
+		sequence = 1;
+	artnetSendDmx("192.168.50.214", 0, &dmx_buffer[1], 512, true, sequence++);
+
 	chBSemSignalI(&dmx_tx_sem); // Segnala al thread
 }
 
@@ -32,6 +38,8 @@ static THD_WORKING_AREA(waThreadDMX, 2048);static THD_FUNCTION(ThreadDMX, arg) {
 }
 
 void mudi_dmx_init() {
+	chMtxObjectInit(&dmx_buffer_mutex);
+
 	mudi_dmx_blackout();
 
 	// Inizializza GPIO per DE
@@ -75,25 +83,32 @@ void _mudi_dmx_send_frame(void) {
 	palSetLine(config_ptr->dmx_config.dmx_tx_enable_line);
 
 	// 6. Invia il frame
-	uartStartSend(&UARTD6, sizeof(dmx_buffer), dmx_buffer);
-
-	if (sequence == 0)
-		sequence = 1;
-	artnetSendDmx("192.168.50.214", 0, &dmx_buffer[1], 512, false, sequence++);
-
+  chMtxLock(&dmx_buffer_mutex);
+	uartStartSend(config_ptr->dmx_config.uartDriver, sizeof(dmx_buffer), dmx_buffer);
+  chMtxUnlock(&dmx_buffer_mutex);
 }
 
 void mudi_dmx_set_channel(uint8_t is16Bit, uint16_t channel_num, uint16_t fine_channel_num, uint16_t channel_value) {
+  chMtxLock(&dmx_buffer_mutex);
 
-	if (is16Bit == 1) {
+	if (channel_num >= DMX_CHANNELS)
+		return;
+
+	if (is16Bit) {
+		if (fine_channel_num >= DMX_CHANNELS)
+			return;
+
 		uint8_t msbByte = (uint8_t)(channel_value >> 8);
 		uint8_t lsbByte = (uint8_t)(channel_value & 0xFF);
+
 		dmx_buffer[1 + channel_num] = msbByte;
 		dmx_buffer[1 + fine_channel_num] = lsbByte;
 	}
 	else {
-		dmx_buffer[1 + channel_num] = channel_value;
+		dmx_buffer[1 + channel_num] = (uint8_t)(channel_value & 0xFF);
 	}
+
+  chMtxUnlock(&dmx_buffer_mutex);
 }
 
 void mudi_dmx_blackout() {
@@ -111,6 +126,6 @@ uint16_t mudi_dmx_get_channelValue(uint8_t is16Bit, uint16_t channel_num, uint16
 		return retValue;
 	}
 	else {
-		return (uint16_t) dmx_buffer[1 + channel_num];
+		return (uint16_t)dmx_buffer[1 + channel_num];
 	}
 }
