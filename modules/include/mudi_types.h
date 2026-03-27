@@ -105,13 +105,27 @@ typedef struct {
 	uint8_t use_midi_start;
 } mudi_transport_config_t;
 
+typedef void (*mudi_dmx_tx_callback_t)(uint8_t universe, const uint8_t *data, uint16_t len);
+
 typedef struct {
+	/* TX */
 #if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
 	UARTDriver * uartDriver;
 #endif
 	ioline_t dmx_tx_line;
 	ioline_t dmx_tx_enable_line;
 	uint8_t af_num;
+
+	/* RX (set rxUartDriver = NULL to disable) */
+#if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
+	UARTDriver * rxUartDriver;
+#endif
+	ioline_t dmx_rx_line;
+	ioline_t dmx_rx_enable_line;
+	uint8_t rx_af_num;
+
+	/* Optional TX callback (replaces hardcoded artnetSendDmx) */
+	mudi_dmx_tx_callback_t tx_callback;
 } mudi_dmx_config_t;
 
 typedef struct {

@@ -15,7 +15,7 @@ extern mudi_config_t *config_ptr;
 binary_semaphore_t leds_bsem;
 
 leds_play_t lp[MUDI_LEDS_I2C_DEVICES_NUM];
-uint8_t deviceToUpdate = 0;
+volatile uint8_t deviceUpdateMask = 0;
 uint8_t transactionMode = 1;
 
 static THD_WORKING_AREA(leds_i2c_thread_wa, 512);
@@ -34,39 +34,31 @@ static THD_FUNCTION( leds_i2c_thread, arg) {
 		if(msg == MSG_OK) {
 			chSysLock();
 
+			uint8_t mask = deviceUpdateMask;
+			deviceUpdateMask = 0;
+
 			msg_t resp = 0;
 
 			i2cAcquireBus(config_ptr->leds_config.leds_i2cDriver);
 
-			if (deviceToUpdate == 255) {
-				//ALL Devices
+			for (uint8_t k = 0; k < config_ptr->leds_config.leds_i2c_devices_num; k++) {
+				if (mask & (1 << k)) {
+					uint8_t transactionSize = (MAX_LEDS_NUM / 8) + 1;
+					txbyte[0] = 0;
 
-				for (uint8_t k = 0; k < config_ptr->leds_config.leds_i2c_devices_num; k++) {
 					for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
-						txbyte[0] = y;
-						if ((lp[k].leds_mode[y] == LED_MODE_ON) || (lp[k].leds_mode[y] == LED_MODE_OFF)) {
-							txbyte[1] = lp[k].leds_status[y];
-							resp = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[k].leds_device_address, txbyte, 2, &rxbyte, 0, TIME_MS2I(500));
-						}
+						txbyte[1 + y] = lp[k].leds_status[y];
+					}
+
+					resp = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[k].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
+
+					if(resp == MSG_TIMEOUT) {
+						i2c_lld_start(&I2CD1);
 					}
 				}
 			}
-			else {
-				uint8_t transactionSize = (MAX_LEDS_NUM / 8) + 1;
-				txbyte[0] = 0;
-
-				for (uint8_t y = 0; y < (MAX_LEDS_NUM / 8); y++) {
-					txbyte[1 + y] = lp[deviceToUpdate].leds_status[y];
-				}
-
-				resp = i2cMasterTransmitTimeout(config_ptr->leds_config.leds_i2cDriver, lp[deviceToUpdate].leds_device_address, txbyte, transactionSize, &rxbyte, 0, TIME_MS2I(500));
-			}
 
 			i2cReleaseBus(config_ptr->leds_config.leds_i2cDriver);
-
-			if(resp == MSG_TIMEOUT) {
-				i2c_lld_start(&I2CD1);
-			}
 
 			chSysUnlock();
 		}
@@ -209,6 +201,10 @@ void mudi_leds_i2c_set_brightness(uint8_t lum) {
 }
 
 void _mudi_leds_i2c_write(uint8_t deviceNum) {
-	deviceToUpdate = deviceNum;
+	if (deviceNum == 255) {
+		deviceUpdateMask = 0xFF;
+	} else {
+		deviceUpdateMask |= (1 << deviceNum);
+	}
 	chBSemSignal(&leds_bsem);
 }

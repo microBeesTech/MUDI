@@ -173,6 +173,8 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 					}
 #endif
 #endif
+					(*cb_ptr)(mm);
+
 					break;
 				}
 				case (MUDI_MIDI_SERIAL_MODULE_ID): {
@@ -478,7 +480,6 @@ void mudi_engine_start(uint8_t startUSB) {
 		mudi_midi_usb_start();
 	}
 #endif
-
 #if defined(MUDI_USE_LEDS) && MUDI_USE_LEDS == TRUE
 #if defined(MUDI_LEDS_USE_SHIFT) && MUDI_LEDS_USE_SHIFT == TRUE
 	mudi_leds_start();
@@ -490,19 +491,15 @@ void mudi_engine_start(uint8_t startUSB) {
 	mudi_leds_ws2812b_start();
 #endif
 #endif
-
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
 	mudi_transport_start();
 #endif
-
 #if defined(MUDI_USE_MIDI_SERIAL) && MUDI_USE_MIDI_SERIAL == TRUE
 	mudi_midi_serial_start();
 #endif
-
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	mudi_keybed_start();
 #endif
-
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 	mudi_cv_start();
 #endif
@@ -517,6 +514,7 @@ void mudi_engine_start(uint8_t startUSB) {
 #endif
 #if defined(MUDI_USE_DMX) && MUDI_USE_DMX == TRUE
 	mudi_dmx_start();
+	mudi_dmx_rx_start();
 #endif
 
 #if HAL_USE_WDG == TRUE

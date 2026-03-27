@@ -33,7 +33,7 @@ static THD_FUNCTION( eeprom_i2c_thread, arg) {
 
 	while (1) {
 		/* Waiting for an interrupt.*/
-		msg_t msg = chBSemWaitTimeout(&eeprom_bsem, TIME_INFINITE);
+		msg_t msg = chBSemWaitTimeout(&eeprom_bsem, TIME_MS2I(100));
 
 		if(msg == MSG_OK) {
 			i2cAcquireBus(config_ptr->storage_config.storage_i2cDriver);

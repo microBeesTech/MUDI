@@ -2,9 +2,10 @@
 
 extern mudi_config_t *config_ptr;
 
-static uint8_t dmx_buffer[1 + DMX_CHANNELS]; // Start code + 512 canali
+/* ---- TX state ----------------------------------------------------------- */
+
+static uint8_t dmx_buffer[MUDI_DMX_NUM_UNIVERSES][1 + DMX_CHANNELS];
 static binary_semaphore_t dmx_tx_sem;
-static uint8_t sequence;
 static mutex_t dmx_buffer_mutex;
 
 void _mudi_dmx_send_frame(void);
@@ -12,120 +13,219 @@ void _mudi_dmx_send_frame(void);
 static void _mudi_dmx_txend(UARTDriver *uartp) {
 	(void)uartp;
 	palClearLine(config_ptr->dmx_config.dmx_tx_line);
-	palClearLine(config_ptr->dmx_config.dmx_tx_enable_line); // DE disattivo
-
-	if (sequence == 0)
-		sequence = 1;
-	artnetSendDmx("192.168.50.214", 0, &dmx_buffer[1], 512, true, sequence++);
-
-	chBSemSignalI(&dmx_tx_sem); // Segnala al thread
+	palClearLine(config_ptr->dmx_config.dmx_tx_enable_line);
+	chBSemSignalI(&dmx_tx_sem);
 }
 
-UARTConfig dmx_uart_cfg = {.txend2_cb = _mudi_dmx_txend,   // Usata per disattivare il DE
-		.speed = DMX_BAUDRATE, .cr2 = USART_CR2_STOP_1, .cr1 = 0, .cr3 = 0, };
+static UARTConfig dmx_uart_cfg = {
+	.txend2_cb = _mudi_dmx_txend,
+	.speed = DMX_BAUDRATE,
+	.cr2 = USART_CR2_STOP_1,
+	.cr1 = 0,
+	.cr3 = 0,
+};
 
-static THD_WORKING_AREA(waThreadDMX, 2048);static THD_FUNCTION(ThreadDMX, arg) {
+/* ---- RX state ----------------------------------------------------------- */
 
+static uint8_t dmx_rx_buf[1 + DMX_CHANNELS];
+static volatile bool dmx_rx_frame_valid = false;
+static systime_t dmx_rx_last_frame_time = 0;
+static volatile bool dmx_rx_receiving = false;
+
+static void _mudi_dmx_rx_err_cb(UARTDriver *uartp, uartflags_t e) {
+	(void)uartp;
+	if (e & UART_FRAMING_ERROR) {
+		/* BREAK detected: start receiving a new frame */
+		dmx_rx_receiving = true;
+		uartStartReceiveI(config_ptr->dmx_config.rxUartDriver,
+		                  1 + DMX_CHANNELS, dmx_rx_buf);
+	}
+}
+
+static void _mudi_dmx_rx_end_cb(UARTDriver *uartp) {
+	(void)uartp;
+	if (dmx_rx_receiving) {
+		dmx_rx_frame_valid = true;
+		dmx_rx_last_frame_time = chVTGetSystemTimeX();
+		dmx_rx_receiving = false;
+	}
+}
+
+static void _mudi_dmx_rx_char_cb(UARTDriver *uartp, uint16_t c) {
+	(void)uartp;
+	(void)c;
+}
+
+static UARTConfig dmx_rx_uart_cfg = {
+	.rxend_cb = _mudi_dmx_rx_end_cb,
+	.rxerr_cb = _mudi_dmx_rx_err_cb,
+	.rxchar_cb = _mudi_dmx_rx_char_cb,
+	.speed = DMX_BAUDRATE,
+	.cr2 = USART_CR2_STOP_1,
+	.cr1 = 0,
+	.cr3 = 0,
+};
+
+/* ---- TX thread ---------------------------------------------------------- */
+
+static THD_WORKING_AREA(waThreadDMX, 2048);
+static THD_FUNCTION(ThreadDMX, arg) {
 	(void)arg;
 	chRegSetThreadName("DMX Sender");
 
 	mudi_dmx_init();
 
+	static uint8_t sequence = 1;
+
 	while (true) {
 		_mudi_dmx_send_frame();
+
+		/* TX callback (replaces hardcoded artnetSendDmx) */
+		if (config_ptr->dmx_config.tx_callback) {
+			for (uint8_t u = 0; u < MUDI_DMX_NUM_UNIVERSES; u++) {
+				config_ptr->dmx_config.tx_callback(u, &dmx_buffer[u][1], DMX_CHANNELS);
+			}
+			if (++sequence == 0) sequence = 1;
+		}
+
 		chThdSleepMilliseconds(30);
 	}
 }
 
-void mudi_dmx_init() {
-	chMtxObjectInit(&dmx_buffer_mutex);
+/* ---- TX functions ------------------------------------------------------- */
 
+void mudi_dmx_init(void) {
+	chMtxObjectInit(&dmx_buffer_mutex);
 	mudi_dmx_blackout();
 
-	// Inizializza GPIO per DE
 	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_OUTPUT_PUSHPULL);
-	palClearLine(config_ptr->dmx_config.dmx_tx_line); // DE disattivo
+	palClearLine(config_ptr->dmx_config.dmx_tx_line);
 
-	// Inizializza semaforo (rilasciato = 0)
 	chBSemObjectInit(&dmx_tx_sem, false);
 
-	// Start code = 0
-	dmx_buffer[0] = 0x00;
-
+	for (uint8_t u = 0; u < MUDI_DMX_NUM_UNIVERSES; u++) {
+		dmx_buffer[u][0] = 0x00;
+	}
 }
 
 void mudi_dmx_start(void) {
-	// Avvia USART
+	if (config_ptr->dmx_config.uartDriver == NULL)
+		return;
 	uartStop(config_ptr->dmx_config.uartDriver);
 	uartStart(config_ptr->dmx_config.uartDriver, &dmx_uart_cfg);
 	chThdCreateStatic(waThreadDMX, sizeof(waThreadDMX), NORMALPRIO + 1, ThreadDMX, NULL);
 }
 
 void _mudi_dmx_send_frame(void) {
-	// 1. Aspetta eventuale invio precedente (non bloccante se già segnalato)
 	chBSemWait(&dmx_tx_sem);
 
-	// 2. Configura la porta TX in modalita GPIO PUSHPULL per mandare BREAK e MAB
+	/* BREAK */
 	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_OUTPUT_PUSHPULL);
-
-	// 3. BREAK
 	palClearLine(config_ptr->dmx_config.dmx_tx_line);
 	chThdSleepMicroseconds(DMX_BREAK_TIME_US);
 
-	// 4. MAB
+	/* MAB */
 	palSetLine(config_ptr->dmx_config.dmx_tx_line);
 	chThdSleepMicroseconds(DMX_MAB_TIME_US);
 
-	// 4. COnfigura la porta in UART Mode
-	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_ALTERNATE(config_ptr->dmx_config.af_num));
+	/* Switch to UART mode */
+	palSetLineMode(config_ptr->dmx_config.dmx_tx_line,
+	               PAL_MODE_ALTERNATE(config_ptr->dmx_config.af_num));
 
-	// 5. Attiva DE
+	/* Enable DE */
 	palSetLine(config_ptr->dmx_config.dmx_tx_enable_line);
 
-	// 6. Invia il frame
-  chMtxLock(&dmx_buffer_mutex);
-	uartStartSend(config_ptr->dmx_config.uartDriver, sizeof(dmx_buffer), dmx_buffer);
-  chMtxUnlock(&dmx_buffer_mutex);
+	/* Send frame (universe 0 via physical UART) */
+	chMtxLock(&dmx_buffer_mutex);
+	uartStartSend(config_ptr->dmx_config.uartDriver, sizeof(dmx_buffer[0]), dmx_buffer[0]);
+	chMtxUnlock(&dmx_buffer_mutex);
 }
 
-void mudi_dmx_set_channel(uint8_t is16Bit, uint16_t channel_num, uint16_t fine_channel_num, uint16_t channel_value) {
-  chMtxLock(&dmx_buffer_mutex);
-
-	if (channel_num >= DMX_CHANNELS)
+void mudi_dmx_set_channel(uint8_t universe, uint8_t is16Bit,
+                          uint16_t channel_num, uint16_t fine_channel_num,
+                          uint16_t channel_value) {
+	if (universe >= MUDI_DMX_NUM_UNIVERSES)
 		return;
 
+	chMtxLock(&dmx_buffer_mutex);
+
+	if (channel_num >= DMX_CHANNELS) {
+		chMtxUnlock(&dmx_buffer_mutex);
+		return;
+	}
+
 	if (is16Bit) {
-		if (fine_channel_num >= DMX_CHANNELS)
+		if (fine_channel_num >= DMX_CHANNELS) {
+			chMtxUnlock(&dmx_buffer_mutex);
 			return;
-
-		uint8_t msbByte = (uint8_t)(channel_value >> 8);
-		uint8_t lsbByte = (uint8_t)(channel_value & 0xFF);
-
-		dmx_buffer[1 + channel_num] = msbByte;
-		dmx_buffer[1 + fine_channel_num] = lsbByte;
-	}
-	else {
-		dmx_buffer[1 + channel_num] = (uint8_t)(channel_value & 0xFF);
+		}
+		dmx_buffer[universe][1 + channel_num] = (uint8_t)(channel_value >> 8);
+		dmx_buffer[universe][1 + fine_channel_num] = (uint8_t)(channel_value & 0xFF);
+	} else {
+		dmx_buffer[universe][1 + channel_num] = (uint8_t)(channel_value & 0xFF);
 	}
 
-  chMtxUnlock(&dmx_buffer_mutex);
+	chMtxUnlock(&dmx_buffer_mutex);
 }
 
-void mudi_dmx_blackout() {
-	for (uint16_t i = 0; i <= DMX_CHANNELS; i++) {
-		dmx_buffer[i] = 0;
+void mudi_dmx_blackout(void) {
+	for (uint8_t u = 0; u < MUDI_DMX_NUM_UNIVERSES; u++) {
+		for (uint16_t i = 0; i <= DMX_CHANNELS; i++) {
+			dmx_buffer[u][i] = 0;
+		}
 	}
 }
 
-uint16_t mudi_dmx_get_channelValue(uint8_t is16Bit, uint16_t channel_num, uint16_t fine_channel_num) {
+uint16_t mudi_dmx_get_channelValue(uint8_t universe, uint8_t is16Bit,
+                                    uint16_t channel_num, uint16_t fine_channel_num) {
+	if (universe >= MUDI_DMX_NUM_UNIVERSES)
+		return 0;
+
 	if (is16Bit == 1) {
-		uint8_t msbByte = dmx_buffer[1 + channel_num];
-		uint8_t lsbByte = dmx_buffer[1 + fine_channel_num];
+		uint8_t msb = dmx_buffer[universe][1 + channel_num];
+		uint8_t lsb = dmx_buffer[universe][1 + fine_channel_num];
+		return (uint16_t)((msb << 8) | lsb);
+	} else {
+		return (uint16_t)dmx_buffer[universe][1 + channel_num];
+	}
+}
 
-		uint16_t retValue = (msbByte << 8) | lsbByte;
-		return retValue;
-	}
-	else {
-		return (uint16_t)dmx_buffer[1 + channel_num];
-	}
+/* ---- RX functions ------------------------------------------------------- */
+
+void mudi_dmx_rx_start(void) {
+	if (config_ptr->dmx_config.rxUartDriver == NULL)
+		return;
+
+	/* RS485 RE active low = listen mode */
+	palSetLineMode(config_ptr->dmx_config.dmx_rx_enable_line, PAL_MODE_OUTPUT_PUSHPULL);
+	palClearLine(config_ptr->dmx_config.dmx_rx_enable_line);
+
+	/* Configure RX pin as UART alternate function */
+	palSetLineMode(config_ptr->dmx_config.dmx_rx_line,
+	               PAL_MODE_ALTERNATE(config_ptr->dmx_config.rx_af_num));
+
+	/* Start UART in receive mode */
+	uartStop(config_ptr->dmx_config.rxUartDriver);
+	uartStart(config_ptr->dmx_config.rxUartDriver, &dmx_rx_uart_cfg);
+
+	/* Clear buffer */
+	memset(dmx_rx_buf, 0, sizeof(dmx_rx_buf));
+	dmx_rx_frame_valid = false;
+	dmx_rx_receiving = false;
+}
+
+uint8_t mudi_dmx_rx_get_channel(uint16_t channel) {
+	if (channel >= DMX_CHANNELS)
+		return 0;
+	return dmx_rx_buf[1 + channel];
+}
+
+const uint8_t* mudi_dmx_rx_get_buffer(void) {
+	return &dmx_rx_buf[1];
+}
+
+bool mudi_dmx_rx_is_active(void) {
+	if (!dmx_rx_frame_valid)
+		return false;
+	return chVTTimeElapsedSinceX(dmx_rx_last_frame_time) < TIME_MS2I(1000);
 }

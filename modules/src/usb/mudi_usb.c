@@ -19,7 +19,7 @@ static THD_WORKING_AREA(usb_midi_thread_wa, 512 + MUDI_MIDI_USB_SYSEX_MAX_LEN);s
 	chDbgCheck(sizeof(pkt) == 4);
 
 	while (1) {
-		if (!chnReadTimeout(muc.midiusbdriver, (uint8_t* )&pkt, 4, TIME_INFINITE)) {
+		if (!chnReadTimeout(muc.midiusbdriver, (uint8_t* )&pkt, 4, TIME_MS2I(100))) {
 			//USB not active, yuck
 			chThdSleepMilliseconds(10);
 		}

@@ -41,10 +41,10 @@ void mudi_cv_start() {
 void mudi_cv_set_mod_value(uint8_t modValue) {
 	//STEP 2 - MODULATION
 	//Max voltage calculation (costants are from 5 to 12)
-	float max_mod_ref = 100 * (((float) (config_ptr->cv_config.mod_cv_max_voltage + 5)) / ((float) 12));
-
+	float max_mod_ref = 100 * (((float) (config_ptr->cv_config.mod_cv_max_voltage + 0)) / ((float) 12));
 	uint16_t mod_duty = ((modValue * max_mod_ref) / 127);
-	pwmcnt_t pw = PWM_PERCENTAGE_TO_WIDTH(config_ptr->cv_config.pwmDriver, (uint32_t)(mod_duty * 90));
+
+	pwmcnt_t pw = PWM_PERCENTAGE_TO_WIDTH(config_ptr->cv_config.pwmDriver, (uint32_t)(mod_duty * 100));
 
 	if (pw <= 10000) {
 		pwmEnableChannel(config_ptr->cv_config.pwmDriver, config_ptr->cv_config.mod_ch, pw);
