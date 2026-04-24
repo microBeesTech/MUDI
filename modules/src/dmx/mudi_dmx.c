@@ -8,12 +8,23 @@ static uint8_t dmx_buffer[MUDI_DMX_NUM_UNIVERSES][1 + DMX_CHANNELS];
 static binary_semaphore_t dmx_tx_sem;
 static mutex_t dmx_buffer_mutex;
 
+/* Diagnostic counters (watch in debugger Expressions).
+ *  _tx_loop_count     : incremented ad ogni iterazione del ThreadDMX (~33 Hz).
+ *  _tx_send_count     : incremented all'inizio di _mudi_dmx_send_frame.
+ *  _tx_complete_count : incremented dal callback txend (UART TX terminata).
+ * Se loop cresce ma send non cresce → thread bloccato su semaforo.
+ * Se send cresce ma complete no → UART TX non termina (DE stuck, RS485 fault). */
+volatile uint32_t mudi_dmx_tx_loop_count     = 0;
+volatile uint32_t mudi_dmx_tx_send_count     = 0;
+volatile uint32_t mudi_dmx_tx_complete_count = 0;
+
 void _mudi_dmx_send_frame(void);
 
 static void _mudi_dmx_txend(UARTDriver *uartp) {
 	(void)uartp;
 	palClearLine(config_ptr->dmx_config.dmx_tx_line);
 	palClearLine(config_ptr->dmx_config.dmx_tx_enable_line);
+	mudi_dmx_tx_complete_count++;
 	chBSemSignalI(&dmx_tx_sem);
 }
 
@@ -32,9 +43,18 @@ static volatile bool dmx_rx_frame_valid = false;
 static systime_t dmx_rx_last_frame_time = 0;
 static volatile bool dmx_rx_receiving = false;
 
+/* RX diagnostic:
+ *  _rx_framing_err_count : UART_FRAMING_ERROR (= BREAK DMX visto sul pin RX).
+ *  _rx_end_count         : 513 byte completamente ricevuti dopo un BREAK.
+ * Se framing=0 → la linea RX del micro non vede break DMX (cable/isolator/DIR).
+ * Se framing>0 ma end=0 → BREAK arriva ma i dati no (noisy line, UART err). */
+volatile uint32_t mudi_dmx_rx_framing_err_count = 0;
+volatile uint32_t mudi_dmx_rx_end_count         = 0;
+
 static void _mudi_dmx_rx_err_cb(UARTDriver *uartp, uartflags_t e) {
 	(void)uartp;
 	if (e & UART_FRAMING_ERROR) {
+		mudi_dmx_rx_framing_err_count++;
 		/* BREAK detected: start receiving a new frame */
 		dmx_rx_receiving = true;
 		uartStartReceiveI(config_ptr->dmx_config.rxUartDriver,
@@ -45,6 +65,7 @@ static void _mudi_dmx_rx_err_cb(UARTDriver *uartp, uartflags_t e) {
 static void _mudi_dmx_rx_end_cb(UARTDriver *uartp) {
 	(void)uartp;
 	if (dmx_rx_receiving) {
+		mudi_dmx_rx_end_count++;
 		dmx_rx_frame_valid = true;
 		dmx_rx_last_frame_time = chVTGetSystemTimeX();
 		dmx_rx_receiving = false;
@@ -78,6 +99,7 @@ static THD_FUNCTION(ThreadDMX, arg) {
 	static uint8_t sequence = 1;
 
 	while (true) {
+		mudi_dmx_tx_loop_count++;
 		_mudi_dmx_send_frame();
 
 		/* TX callback (replaces hardcoded artnetSendDmx) */
@@ -117,7 +139,13 @@ void mudi_dmx_start(void) {
 }
 
 void _mudi_dmx_send_frame(void) {
+	mudi_dmx_tx_send_count++;
 	chBSemWait(&dmx_tx_sem);
+
+	/* Abilita DE del driver RS485 PRIMA del BREAK, altrimenti il driver
+	   resta disabilitato durante BREAK+MAB e il framing error non viene
+	   propagato al ricevitore sull'altro capo del bus. */
+	palSetLine(config_ptr->dmx_config.dmx_tx_enable_line);
 
 	/* BREAK */
 	palSetLineMode(config_ptr->dmx_config.dmx_tx_line, PAL_MODE_OUTPUT_PUSHPULL);
@@ -131,9 +159,6 @@ void _mudi_dmx_send_frame(void) {
 	/* Switch to UART mode */
 	palSetLineMode(config_ptr->dmx_config.dmx_tx_line,
 	               PAL_MODE_ALTERNATE(config_ptr->dmx_config.af_num));
-
-	/* Enable DE */
-	palSetLine(config_ptr->dmx_config.dmx_tx_enable_line);
 
 	/* Send frame (universe 0 via physical UART) */
 	chMtxLock(&dmx_buffer_mutex);
