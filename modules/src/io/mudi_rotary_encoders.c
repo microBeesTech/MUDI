@@ -45,11 +45,17 @@ void _rotary_encoders_update_status() {
       time_msecs_t elapsed = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_a_time[current_enabled_encoder];
 
       if (elapsed > MUDI_ROTARY_ENCODER_DEBOUNCE_TIME_MS) {
-        if (elapsed > MUDI_ROTARY_ENCODER_MAX_GAIN_MS) {
-          elapsed = MUDI_ROTARY_ENCODER_MAX_GAIN_MS;
+        /* Gain = interval since this encoder's previous emitted detent: a robust
+         * rotation-speed proxy (small interval => fast rotation). The first
+         * detent after idle yields a large interval => clamped to MAX => slow. */
+        time_msecs_t gain = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder];
+        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder] = now;
+
+        if (gain > MUDI_ROTARY_ENCODER_MAX_GAIN_MS) {
+          gain = MUDI_ROTARY_ENCODER_MAX_GAIN_MS;
         }
-        else if (elapsed < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
-          elapsed = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
+        else if (gain < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
+          gain = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
         }
         if (current_enabled_encoder
             < config_ptr->rotary_encoders_config.groups[current_enabled_group].num_encoders) {
@@ -59,7 +65,7 @@ void _rotary_encoders_update_status() {
           msg.msg_data[0] = current_enabled_encoder;
           msg.msg_data[1] = current_enabled_group;
           msg.msg_data[2] = MUDI_ROTARY_ENCODER_UP;
-          msg.msg_data[3] = elapsed;
+          msg.msg_data[3] = gain;
           msg.msg_len = 4;
           mudi_engine_send_message(&msg, 1);
         }
@@ -79,11 +85,17 @@ void _rotary_encoders_update_status() {
       time_msecs_t elapsed = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_b_time[current_enabled_encoder];
 
       if (elapsed > MUDI_ROTARY_ENCODER_DEBOUNCE_TIME_MS) {
-        if (elapsed > MUDI_ROTARY_ENCODER_MAX_GAIN_MS) {
-          elapsed = MUDI_ROTARY_ENCODER_MAX_GAIN_MS;
+        /* Gain = interval since this encoder's previous emitted detent: a robust
+         * rotation-speed proxy (small interval => fast rotation). The first
+         * detent after idle yields a large interval => clamped to MAX => slow. */
+        time_msecs_t gain = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder];
+        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder] = now;
+
+        if (gain > MUDI_ROTARY_ENCODER_MAX_GAIN_MS) {
+          gain = MUDI_ROTARY_ENCODER_MAX_GAIN_MS;
         }
-        else if (elapsed < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
-          elapsed = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
+        else if (gain < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
+          gain = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
         }
         if (current_enabled_encoder < config_ptr->rotary_encoders_config.groups[current_enabled_group].num_encoders) {
           mudi_message_t msg;
@@ -92,7 +104,7 @@ void _rotary_encoders_update_status() {
           msg.msg_data[0] = current_enabled_encoder;
           msg.msg_data[1] = current_enabled_group;
           msg.msg_data[2] = MUDI_ROTARY_ENCODER_DOWN;
-          msg.msg_data[3] = elapsed;
+          msg.msg_data[3] = gain;
           msg.msg_len = 4;
           mudi_engine_send_message(&msg, 1);
         }
@@ -144,9 +156,13 @@ void _rotary_encoders_enc_cb(GPTDriver *gptp) {
 
   chSysLockFromISR();
 
-  //Enable i-line
-  _rotary_encoders_enable_mux_channel(current_enabled_encoder);
-
+  /*
+   * The mux already points at current_enabled_encoder: it was selected at the
+   * end of the previous callback (or in mudi_rotary_encoders_start for the very
+   * first iteration), so the channel has had a full MUDI_ROTARY_ENCODER_SCAN_PERIOD
+   * to settle through the mux propagation delay and the A/B line RC. Sampling it
+   * now avoids reading an in-transit level right after switching channel.
+   */
   for (uint8_t y = 0; y < config_ptr->rotary_encoders_config.num_groups; y++) {
     //Read A,B values
     current_enabled_group = y;
@@ -163,6 +179,13 @@ void _rotary_encoders_enc_cb(GPTDriver *gptp) {
     current_enabled_encoder++;
   }
 
+  /*
+   * Select the next encoder on the mux now, at the end of the callback, so the
+   * channel has the whole scan period to settle before it is sampled above on
+   * the next iteration.
+   */
+  _rotary_encoders_enable_mux_channel(current_enabled_encoder);
+
   chVTSetI(&enc_vt, MUDI_ROTARY_ENCODER_SCAN_PERIOD, (vtfunc_t)_rotary_encoders_enc_cb, NULL);
   chSysUnlockFromISR();
 }
@@ -175,6 +198,13 @@ static void _rotary_encoders_int_line_callBack(void *arg) {
 
 void mudi_rotary_encoders_start() {
   chVTObjectInit(&enc_vt);
+
+  /*
+   * Pre-select the first encoder on the mux so that, by the time the first scan
+   * callback fires (after one scan period), the channel has already settled and
+   * the first A/B sample is valid.
+   */
+  _rotary_encoders_enable_mux_channel(current_enabled_encoder);
 
   //Abilito un timer che comincia a campionare le linee A e B
   chVTSet(&enc_vt, MUDI_ROTARY_ENCODER_SCAN_PERIOD,
@@ -194,6 +224,8 @@ void mudi_rotary_encoders_init() {
   for (uint8_t g = 0; g < config_ptr->rotary_encoders_config.num_groups; g++) {
     for (uint8_t y = 0; y < 8; y++) {
       config_ptr->rotary_encoders_config.groups[g].encoder_status[y] = MUDI_ROTARY_ENCODER_STATUS_IDLE;
+      /* 0 => first detent after boot measures a large interval => slow (step 1) */
+      config_ptr->rotary_encoders_config.groups[g].encoder_last_event_time[y] = 0;
     }
   }
 

@@ -39,6 +39,9 @@ typedef struct {
 	uint8_t encoder_line_b_status[8];
 	time_msecs_t encoder_line_a_time[8];
 	time_msecs_t encoder_line_b_time[8];
+	/* Timestamp (ms) of the last emitted event per encoder, used to measure the
+	 * inter-detent interval that is reported as the rotation-speed (gain) signal. */
+	time_msecs_t encoder_last_event_time[8];
 } mudi_rotary_encoders_group_t;
 
 typedef struct {

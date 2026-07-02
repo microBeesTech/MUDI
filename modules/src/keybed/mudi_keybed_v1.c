@@ -13,7 +13,48 @@ void _mudi_keybed_reset_state( uint8_t);
 void _mudi_keybed_scan_button_line(uint8_t en_ln);
 void _mudi_keybed_check_btnI(uint8_t btnNum, uint8_t btnValue);
 
+/*
+ * Settling delay for input lines after an OUT line transition.
+ * Required because IN lines use internal pull-up (~50 kOhm) and the
+ * parasitic capacitance of the scan matrix yields RC ~ 2.5 us. Without this
+ * delay, palReadLine() right after palClearLine() can sample an in-transit
+ * level and leak the keybed press into the subsequent button scan, producing
+ * spurious BUTTON events (e.g. pressing key 4 falsely triggers OCTAVE_UP).
+ *
+ * Uses ChibiOS chSysPolledDelayX (ISR-safe, hardware-backed via DWT cycle
+ * counter on Cortex-M). MUDI_KEYBED_SETTLE_CYCLES expresses ~3 us in CPU
+ * cycles. The application is expected to define this in mudiconf.h based on
+ * the target's SystemCoreClock; we fall back to 1440 cycles (=3us @ 480 MHz,
+ * matching STM32H7 family at full speed).
+ */
+#ifndef MUDI_KEYBED_SETTLE_CYCLES
+#define MUDI_KEYBED_SETTLE_CYCLES   1440U
+#endif
+
+static inline void mudi_keybed_settle_delay(void) {
+	chSysPolledDelayX(MUDI_KEYBED_SETTLE_CYCLES);
+}
+
 extern mudi_config_t *config_ptr;
+
+/*
+ * Actively discharge all IN lines by forcing them high (push-pull), waiting
+ * one settle window, then restoring pull-up input mode. Used between scan
+ * phases that share the same IN lines, when a still-held key/button would
+ * otherwise leak its low level into the next phase's sampling (e.g.
+ * keybed -> button, or OUT_ODD -> OUT_EVEN inside the button scan where
+ * OCTAVE- (btn 2 on ODD/IN_3) leaks to CC (btn 10 on EVEN/IN_3)).
+ */
+static inline void mudi_keybed_discharge_in_lines(void) {
+	for (uint8_t i = 0; i < config_ptr->keybed_config.num_in_lines; i++) {
+		palSetLineMode(config_ptr->keybed_config.in_lines[i], PAL_MODE_OUTPUT_PUSHPULL);
+		palSetLine(config_ptr->keybed_config.in_lines[i]);
+	}
+	mudi_keybed_settle_delay();
+	for (uint8_t i = 0; i < config_ptr->keybed_config.num_in_lines; i++) {
+		palSetLineMode(config_ptr->keybed_config.in_lines[i], PAL_MODE_INPUT_PULLUP);
+	}
+}
 
 mudi_keybed_t mudi_keys;
 
@@ -78,8 +119,8 @@ void _mudi_keybed_scan_line(uint8_t en_ln) {
 	//enable lines are active LOW
 	palClearLine(config_ptr->keybed_config.out_lines[en_ln]);
 
-	//Do not comment the line... needed to let the hardware react to line enabling
-	time_msecs_t key_now = chTimeI2MS(chVTGetSystemTimeX());
+	//Allow IN lines to settle to their new logic level (~5 us) before sampling
+	mudi_keybed_settle_delay();
 
 	for (uint8_t u = 0; u < config_ptr->keybed_config.num_in_lines; u++) {
 		uint8_t key_num = (MUDI_KEYBOARD_KEYS_NUM - 1) - (((en_ln / 2) * 8) + u);
@@ -116,7 +157,6 @@ void _mudi_keybed_scan_line(uint8_t en_ln) {
 			}
 		}
 	}
-	key_now++;
 	//reset the scan line
 	palSetLine(config_ptr->keybed_config.out_lines[en_ln]);
 }
@@ -126,8 +166,8 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 
 	palClearLine(config_ptr->keybed_config.button_out_lines[en_ln]);
 
-	//Do not comment the line... needed to let the hardware react to line enabling
-	time_msecs_t key_now = chTimeI2MS(chVTGetSystemTimeX());
+	//Allow IN lines to settle to their new logic level (~5 us) before sampling
+	mudi_keybed_settle_delay();
 
 	for (uint8_t u = 0; u < config_ptr->keybed_config.num_in_lines; u++) {
 		uint8_t btn_num = (en_ln * config_ptr->keybed_config.num_in_lines) + u;
@@ -146,7 +186,6 @@ void _mudi_keybed_scan_button_line(uint8_t en_ln) {
 		}
 	}
 
-	key_now++;
 	//reset the scan line
 	palSetLine(config_ptr->keybed_config.button_out_lines[en_ln]);
 }
@@ -175,8 +214,20 @@ static void gpt_keys_scan_cb(GPTDriver *gptp) {
 		_mudi_keybed_scan_line(y);
 	}
 
+	// M2: discharge IN lines between keybed and button scans
+	mudi_keybed_discharge_in_lines();
+
 	for (uint8_t y = 0; y < config_ptr->keybed_config.num_button_out_lines; y++) {
 		_mudi_keybed_scan_button_line(y);
+		/* M3: discharge IN lines between button OUT iterations.
+		 * Buttons whose btn_num differ by num_in_lines (=8) share the same IN
+		 * line but live on opposite OUT lines (PB4 ODD vs PB5 EVEN). A held
+		 * button on the previous OUT line keeps that IN line low → next OUT
+		 * line reads false press at the same IN idx (e.g. OCTAVE-/CC at IN_3,
+		 * FULL_LEVEL/PADBANK_AB at IN_2). */
+		if (y + 1 < config_ptr->keybed_config.num_button_out_lines) {
+			mudi_keybed_discharge_in_lines();
+		}
 	}
 
 	chSysUnlockFromISR();
