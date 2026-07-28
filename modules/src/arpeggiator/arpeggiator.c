@@ -61,7 +61,9 @@ void mudi_arp_manage_tick_message(uint8_t tick_number) {
 			}
 
 			//Load new arpeggiator notes and apply octave shift
-			for (uint8_t y = 0; y < config_ptr->mudi_play_status.stats.playing_notes_count; y++) {
+			//Bound actCounter to the arp buffers (defensive: never overflow arp_*_active[]).
+			for (uint8_t y = 0; y < config_ptr->mudi_play_status.stats.playing_notes_count
+			                    && actCounter < MUDI_ARP_CHORD_MAX_NOTES; y++) {
 				arp_notes_active[actCounter] = config_ptr->mudi_play_status.playing_notes[y] + (current_octave_shift * 12);
 				arp_vel_active[actCounter] = config_ptr->mudi_play_status.playing_vel[y];
 				arp_order_active[actCounter] = config_ptr->mudi_play_status.playing_order[y] + (current_octave_shift * 12);

@@ -18,4 +18,8 @@ void mudi_eeprom_start(void);
 uint8_t mudi_eeprom_safe_read(uint16_t readAddress, uint8_t *readBuffer, uint16_t numberOfBytes);
 uint8_t mudi_eeprom_safe_write(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode);
 
+//Synchronous (blocking) variants: return 1 on success, 0 on failure.
+uint8_t mudi_eeprom_sync_read(uint16_t readAddress, uint8_t *readBuffer, uint16_t numberOfBytes);
+uint8_t mudi_eeprom_sync_write(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode);
+
 #endif /* MUDI_MODULES_INCLUDE_STORAGE_MUDI_EEPROM_I2C_24C256_H_ */

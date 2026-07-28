@@ -53,6 +53,13 @@ void mudi_cv_set_mod_value(uint8_t modValue) {
 
 void mudi_cv_drive_gate() {
 	if (config_ptr->mudi_play_status.stats.playing_notes_count > 0) {
+		// Deassert every level line first (inactive = HIGH), then assert only the
+		// selected one. Without this, switching level while the gate is held ON
+		// would leave the previously-selected line still asserted (e.g. 5V then
+		// 12V would drive both), so the output never switches cleanly.
+		palSetLine(config_ptr->cv_config.gate_5V_line);
+		palSetLine(config_ptr->cv_config.gate_12V_line);
+
 		switch (config_ptr->cv_config.gate_cv_output) {
 		case (GATE_CV_OUTPUT_S_TRIGGER):
 			//Active LOW

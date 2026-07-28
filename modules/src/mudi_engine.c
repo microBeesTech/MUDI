@@ -594,9 +594,26 @@ uint8_t mudi_engine_get_midi_ch_for_source(uint8_t sourceID) {
 }
 
 void _mudi_engine_play_add_note(uint8_t note, uint8_t velocity, uint8_t source) {
-	//TODO gestire il caso in cui si deve inserire una nota che eccede la polifonia configurata per la board
 #if defined(MUDI_USE_KEYBED) && MUDI_USE_KEYBED == TRUE
 	uint8_t playing_num = config_ptr->mudi_play_status.stats.playing_notes_count;
+
+	/* Polyphony exceeded -> Last-In-Last-Out (FIFO) note stealing.
+	 * The playing_* arrays are fixed size (MUDI_KEYBOARD_POLIPHONY). Holding
+	 * more keys than the polyphony used to write past the arrays and reboot the
+	 * board. Drop the OLDEST note (index 0), shift the buffer down, and append
+	 * the new note, so the most recent MUDI_KEYBOARD_POLIPHONY notes are kept.
+	 * MIDI OUT is emitted independently of this buffer, so no note is stuck. */
+	if (playing_num >= MUDI_KEYBOARD_POLIPHONY) {
+		for (uint8_t k = 0; k < (MUDI_KEYBOARD_POLIPHONY - 1); k++) {
+			config_ptr->mudi_play_status.playing_notes[k]        = config_ptr->mudi_play_status.playing_notes[k + 1];
+			config_ptr->mudi_play_status.playing_vel[k]          = config_ptr->mudi_play_status.playing_vel[k + 1];
+			config_ptr->mudi_play_status.playing_order[k]        = config_ptr->mudi_play_status.playing_order[k + 1];
+			config_ptr->mudi_play_status.playing_notes_status[k] = config_ptr->mudi_play_status.playing_notes_status[k + 1];
+			config_ptr->mudi_play_status.playing_notes_offset[k] = config_ptr->mudi_play_status.playing_notes_offset[k + 1];
+		}
+		playing_num = MUDI_KEYBOARD_POLIPHONY - 1;
+		config_ptr->mudi_play_status.stats.playing_notes_count = playing_num;
+	}
 
 	config_ptr->mudi_play_status.playing_notes[playing_num] = note;
 	config_ptr->mudi_play_status.playing_vel[playing_num] = velocity;

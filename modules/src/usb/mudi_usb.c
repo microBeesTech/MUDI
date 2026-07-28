@@ -257,6 +257,39 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t *pkt) {
 	mudi_message_t msg;
 	msg.sender = MUDI_MIDI_USB_MODULE_ID;
 
+	//System Real-Time (0xF8..0xFF) must be recognised by its STATUS BYTE, not by the
+	//USB-MIDI CIN nibble: some hosts frame realtime with a CIN other than 0xF (observed:
+	//Timing Clock arriving with CIN 0x7), which would otherwise fall into the SysEx-end
+	//group (case 0x5/0x6/0x7) below, fail the trailing-0xF7 test and be silently dropped.
+	//Handle it here from the status byte, independently of the CIN, then return.
+	if (pkt->b[0] >= MUDI_MIDI_TIMING_CLOCK) {   /* 0xF8..0xFF */
+		msg.messageCode = MUDI_MSG_CODE_MIDI_IN_CLOCK_EVENT;
+#if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
+		switch (pkt->b[0]) {
+		case (MUDI_MIDI_TIMING_CLOCK):
+			mudi_transport_parse_timing_message(msg.sender);
+		break;
+		case (MUDI_MIDI_START):
+		case (MUDI_MIDI_CONTINUE):
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB)) {
+				mudi_transport_play(0, 1);
+			}
+		break;
+		case (MUDI_MIDI_STOP):
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB)) {
+				mudi_transport_stop(1);
+			}
+		break;
+		default:
+		break;
+		}
+#endif
+		msg.msg_data[0] = pkt->b[0];
+		msg.msg_len = 1;
+		mudi_engine_send_message(&msg, 0);
+		return;
+	}
+
 	switch (pkt->type) {
 	case 0x2:
 		//0x2 2 Two-byte System Common messages like MTC, SongSelect, etc.
@@ -266,7 +299,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t *pkt) {
 		switch (pkt->b[0]) {
 		case (MUDI_MIDI_SONG_POSITION): {
 #if defined(MUDI_USE_TRANSPORT) && MUDI_USE_TRANSPORT == TRUE
-			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB)) {
 				mudi_transport_stop(1);
 			}
 
@@ -370,7 +403,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t *pkt) {
 			break;
 		}
 		case (MUDI_MIDI_START): {
-			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB)) {
 				mudi_transport_play(0, 1);
 			}
 
@@ -380,7 +413,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t *pkt) {
 			break;
 		}
 		case (MUDI_MIDI_STOP): {
-			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB)) {
 				mudi_transport_stop(1);
 			}
 
@@ -390,7 +423,7 @@ void mudi_midi_usb_receivePacket(const midi_pkt_t *pkt) {
 			break;
 		}
 		case (MUDI_MIDI_CONTINUE): {
-			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source = MT_SYNC_SOURCE_USB)) {
+			if ((config_ptr->transport_config.use_midi_start == 1) && (config_ptr->transport_config.sync_source == MT_SYNC_SOURCE_USB)) {
 				mudi_transport_play(0, 1);
 			}
 

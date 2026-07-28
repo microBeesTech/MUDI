@@ -185,6 +185,28 @@ uint8_t mudi_eeprom_safe_read(uint16_t readAddress, uint8_t *readBuffer, uint16_
 	operation = OPERATION_READ;
 
 	chBSemSignal(&eeprom_bsem);
+
+	return MSG_OK;
+}
+
+/*
+ * Synchronous variants: perform the I2C transfer inline (with bus acquire/release)
+ * and return the result before returning. Use these when the caller needs the data
+ * back immediately (e.g. a read-back verification test) instead of the fire-and-forget
+ * mudi_eeprom_safe_* worker-thread path. Returns 1 on success, 0 on failure.
+ */
+uint8_t mudi_eeprom_sync_write(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode) {
+	i2cAcquireBus(config_ptr->storage_config.storage_i2cDriver);
+	uint8_t r = _mudi_eeprom_LowLevelWrite(writeAddress, writeBuffer, writeBytesLen, eraseMode);
+	i2cReleaseBus(config_ptr->storage_config.storage_i2cDriver);
+	return (r == 1);
+}
+
+uint8_t mudi_eeprom_sync_read(uint16_t readAddress, uint8_t *readBuffer, uint16_t numberOfBytes) {
+	i2cAcquireBus(config_ptr->storage_config.storage_i2cDriver);
+	uint8_t r = _mudi_eeprom_LowLevelRead(readAddress, readBuffer, numberOfBytes);
+	i2cReleaseBus(config_ptr->storage_config.storage_i2cDriver);
+	return (r == 1);
 }
 
 uint8_t mudi_eeprom_safe_write(uint16_t writeAddress, uint8_t *writeBuffer, uint16_t writeBytesLen, uint8_t eraseMode) {
@@ -195,4 +217,6 @@ uint8_t mudi_eeprom_safe_write(uint16_t writeAddress, uint8_t *writeBuffer, uint
 	operation = OPERATION_WRITE;
 
 	chBSemSignal(&eeprom_bsem);
+
+	return MSG_OK;
 }
