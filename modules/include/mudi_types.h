@@ -42,6 +42,13 @@ typedef struct {
 	/* Timestamp (ms) of the last emitted event per encoder, used to measure the
 	 * inter-detent interval that is reported as the rotation-speed (gain) signal. */
 	time_msecs_t encoder_last_event_time[8];
+	/* Quadrature transition decoder state (per encoder). encoder_prev_ab holds the
+	 * previous 2-bit sample (A<<1)|B; encoder_accum accumulates signed sub-steps over
+	 * the current 00 -> ... -> 00 detent excursion. This replaces the old edge-order
+	 * FSM (encoder_status + encoder_line_*_time, now legacy/unused) which mis-decoded
+	 * direction whenever a fast/aliased rotation jumped 00 -> 11 in a single sample. */
+	uint8_t encoder_prev_ab[8];
+	int8_t  encoder_accum[8];
 } mudi_rotary_encoders_group_t;
 
 typedef struct {

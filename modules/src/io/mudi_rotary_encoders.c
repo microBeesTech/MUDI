@@ -25,107 +25,107 @@ static virtual_timer_t enc_vt;
 void _rotary_encoders_update_status(void);
 void _rotary_encoders_enable_mux_channel(uint8_t ch_num);
 
+/*
+ * Quadrature transition table, indexed [prev_ab][curr_ab] with ab = (A<<1)|B.
+ * +1 = one sub-step in the UP direction (A leads B), -1 = DOWN (B leads A),
+ * 0 = no change, or an ambiguous 00<->11 / 01<->10 "diagonal" jump (a skipped
+ * state or contact bounce, which carries no reliable direction and must not be
+ * counted). Preserves the legacy mapping "A-leads => UP, B-leads => DOWN", so
+ * slow rotation decodes exactly as before; only the fast/aliased case changes.
+ */
+static const int8_t _enc_quadrature_lut[4][4] = {
+  /* prev 00 */ {  0, -1, +1,  0 },
+  /* prev 01 */ { +1,  0,  0, -1 },
+  /* prev 10 */ { -1,  0,  0, +1 },
+  /* prev 11 */ {  0, +1, -1,  0 },
+};
+
+/*
+ * A clean detent traverses four sub-steps (00->10->11->01->00 for UP), so a
+ * full excursion accumulates +/-4. An aliased detent that skips one sampled
+ * state still yields >= 2, while a single spurious sub-step from a bounce
+ * yields 1 and is rejected. Emit at this magnitude on the return to rest.
+ */
+#define MUDI_ROTARY_ENCODER_EMIT_THRESHOLD  2
+
+/*
+ * Transition-based quadrature decoder (replaces the old edge-order FSM).
+ *
+ * The old FSM guessed direction from whichever of A/B it first saw high and,
+ * on a tie (both lines already high in one sample, i.e. a fast rotation that
+ * aliased 00 -> 11 directly), always defaulted to DOWN. That made rapid UP
+ * rotation intermittently "bounce back" while rapid DOWN happened to be right.
+ *
+ * Instead we accumulate the signed quadrature sub-step on every line change and
+ * emit one detent, with the sign of the accumulated motion, when the encoder
+ * settles back to the 00 rest state. The ambiguous 00 -> 11 jump contributes 0
+ * and is disambiguated by the following edge (11 -> 01 or 11 -> 10), so fast UP
+ * now decodes correctly without regressing fast DOWN. Bounces net to ~0 and are
+ * rejected by the emit threshold. Gain (inter-detent interval) is unchanged.
+ */
 void _rotary_encoders_update_status() {
+  mudi_rotary_encoders_group_t *grp =
+      &config_ptr->rotary_encoders_config.groups[current_enabled_group];
+  uint8_t enc = current_enabled_encoder;
 
-  switch (config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder]) {
-  case (MUDI_ROTARY_ENCODER_STATUS_IDLE): {
-    if (config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_a_status[current_enabled_encoder]) {
-      config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_DECREASING;
-      config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_a_time[current_enabled_encoder] = chTimeI2MS(chVTGetSystemTimeX());
-    }
-    if (config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_b_status[current_enabled_encoder]) {
-      config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_INCREASING;
-      config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_b_time[current_enabled_encoder] = chTimeI2MS(chVTGetSystemTimeX());
-    }
-    break;
-  }
-  case (MUDI_ROTARY_ENCODER_STATUS_DECREASING): {
-    if (config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_b_status[current_enabled_encoder]) {
-      time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
-      time_msecs_t elapsed = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_a_time[current_enabled_encoder];
+  /* Current 2-bit line state: (A<<1)|B. The detent rest state is 00. */
+  uint8_t curr_ab = (grp->encoder_line_a_status[enc] ? 0x02U : 0x00U)
+                  | (grp->encoder_line_b_status[enc] ? 0x01U : 0x00U);
+  uint8_t prev_ab = grp->encoder_prev_ab[enc];
 
-      if (elapsed > MUDI_ROTARY_ENCODER_DEBOUNCE_TIME_MS) {
-        /* Gain = interval since this encoder's previous emitted detent: a robust
-         * rotation-speed proxy (small interval => fast rotation). The first
-         * detent after idle yields a large interval => clamped to MAX => slow. */
-        time_msecs_t gain = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder];
-        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder] = now;
+  if (curr_ab == prev_ab) {
+    return;   /* no line transition since the previous sample */
+  }
+  grp->encoder_prev_ab[enc] = curr_ab;
 
-        if (gain > MUDI_ROTARY_ENCODER_MAX_GAIN_MS) {
-          gain = MUDI_ROTARY_ENCODER_MAX_GAIN_MS;
-        }
-        else if (gain < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
-          gain = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
-        }
-        if (current_enabled_encoder
-            < config_ptr->rotary_encoders_config.groups[current_enabled_group].num_encoders) {
-          mudi_message_t msg;
-          msg.sender = MUDI_ROTARY_ENCODERS_MODULE_ID;
-          msg.messageCode = MUDI_MSG_CODE_ROTARY_ENCODER_EVENT;
-          msg.msg_data[0] = current_enabled_encoder;
-          msg.msg_data[1] = current_enabled_group;
-          msg.msg_data[2] = MUDI_ROTARY_ENCODER_UP;
-          msg.msg_data[3] = gain;
-          msg.msg_len = 4;
-          mudi_engine_send_message(&msg, 1);
-        }
-        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_MSG_SENT;
-      }
-    }
-    else {
-      if (!config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_a_status[current_enabled_encoder]) {
-        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_IDLE;
-      }
-    }
-    break;
-  }
-  case (MUDI_ROTARY_ENCODER_STATUS_INCREASING): {
-    if (config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_a_status[current_enabled_encoder]) {
-      time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
-      time_msecs_t elapsed = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_b_time[current_enabled_encoder];
+  int8_t accum = grp->encoder_accum[enc] + _enc_quadrature_lut[prev_ab][curr_ab];
+  if (accum > 100)  { accum = 100; }    /* defensive clamp (unreachable by hand) */
+  if (accum < -100) { accum = -100; }
+  grp->encoder_accum[enc] = accum;
 
-      if (elapsed > MUDI_ROTARY_ENCODER_DEBOUNCE_TIME_MS) {
-        /* Gain = interval since this encoder's previous emitted detent: a robust
-         * rotation-speed proxy (small interval => fast rotation). The first
-         * detent after idle yields a large interval => clamped to MAX => slow. */
-        time_msecs_t gain = now - config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder];
-        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_last_event_time[current_enabled_encoder] = now;
+  /* One detent = one 00 -> ... -> 00 excursion: only act on the return to rest. */
+  if (curr_ab != 0x00U) {
+    return;
+  }
+  grp->encoder_accum[enc] = 0;
 
-        if (gain > MUDI_ROTARY_ENCODER_MAX_GAIN_MS) {
-          gain = MUDI_ROTARY_ENCODER_MAX_GAIN_MS;
-        }
-        else if (gain < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
-          gain = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
-        }
-        if (current_enabled_encoder < config_ptr->rotary_encoders_config.groups[current_enabled_group].num_encoders) {
-          mudi_message_t msg;
-          msg.sender = MUDI_ROTARY_ENCODERS_MODULE_ID;
-          msg.messageCode = MUDI_MSG_CODE_ROTARY_ENCODER_EVENT;
-          msg.msg_data[0] = current_enabled_encoder;
-          msg.msg_data[1] = current_enabled_group;
-          msg.msg_data[2] = MUDI_ROTARY_ENCODER_DOWN;
-          msg.msg_data[3] = gain;
-          msg.msg_len = 4;
-          mudi_engine_send_message(&msg, 1);
-        }
-        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_MSG_SENT;
-      }
-    }
-    else {
-      if (!config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_b_status[current_enabled_encoder]) {
-        config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_IDLE;
-      }
-    }
-    break;
+  uint8_t direction;
+  if (accum >= MUDI_ROTARY_ENCODER_EMIT_THRESHOLD) {
+    direction = MUDI_ROTARY_ENCODER_UP;
   }
-  case (MUDI_ROTARY_ENCODER_STATUS_MSG_SENT): {
-    if (!config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_a_status[current_enabled_encoder]
-        && !config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_line_b_status[current_enabled_encoder]) {
-      config_ptr->rotary_encoders_config.groups[current_enabled_group].encoder_status[current_enabled_encoder] = MUDI_ROTARY_ENCODER_STATUS_IDLE;
-    }
-    break;
+  else if (accum <= -MUDI_ROTARY_ENCODER_EMIT_THRESHOLD) {
+    direction = MUDI_ROTARY_ENCODER_DOWN;
   }
+  else {
+    return;   /* incomplete excursion / bounce: not a detent */
   }
+
+  if (enc >= grp->num_encoders) {
+    return;
+  }
+
+  /* Gain = interval since this encoder's previous emitted detent: a robust
+   * rotation-speed proxy (small interval => fast rotation). The first detent
+   * after idle yields a large interval => clamped to MAX => slowest step. */
+  time_msecs_t now = chTimeI2MS(chVTGetSystemTimeX());
+  time_msecs_t gain = now - grp->encoder_last_event_time[enc];
+  grp->encoder_last_event_time[enc] = now;
+  if (gain > MUDI_ROTARY_ENCODER_MAX_GAIN_MS) {
+    gain = MUDI_ROTARY_ENCODER_MAX_GAIN_MS;
+  }
+  else if (gain < MUDI_ROTARY_ENCODER_MIN_GAIN_MS) {
+    gain = MUDI_ROTARY_ENCODER_MIN_GAIN_MS;
+  }
+
+  mudi_message_t msg;
+  msg.sender = MUDI_ROTARY_ENCODERS_MODULE_ID;
+  msg.messageCode = MUDI_MSG_CODE_ROTARY_ENCODER_EVENT;
+  msg.msg_data[0] = enc;
+  msg.msg_data[1] = current_enabled_group;
+  msg.msg_data[2] = direction;
+  msg.msg_data[3] = (uint8_t)gain;
+  msg.msg_len = 4;
+  mudi_engine_send_message(&msg, 1);
 }
 
 void _rotary_encoders_enable_mux_channel(uint8_t ch_num) {
@@ -223,7 +223,9 @@ void mudi_rotary_encoders_start() {
 void mudi_rotary_encoders_init() {
   for (uint8_t g = 0; g < config_ptr->rotary_encoders_config.num_groups; g++) {
     for (uint8_t y = 0; y < 8; y++) {
-      config_ptr->rotary_encoders_config.groups[g].encoder_status[y] = MUDI_ROTARY_ENCODER_STATUS_IDLE;
+      /* Quadrature decoder starts at the 00 rest state with an empty accumulator. */
+      config_ptr->rotary_encoders_config.groups[g].encoder_prev_ab[y] = 0U;
+      config_ptr->rotary_encoders_config.groups[g].encoder_accum[y] = 0;
       /* 0 => first detent after boot measures a large interval => slow (step 1) */
       config_ptr->rotary_encoders_config.groups[g].encoder_last_event_time[y] = 0;
     }
