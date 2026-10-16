@@ -54,10 +54,14 @@
 
 /**
  * @brief   Midi over USB number of buffers.
- * @note    The default is 2 buffers.
+ * @note    Was 2; raised to 4 to give the non-blocking TX path headroom so that
+ *          UI/SysEx traffic (e.g. per-step ControlTribe playhead updates) can
+ *          still get through under load while realtime musical traffic keeps its
+ *          reserved buffer. See MUDI_MIDI_USB_TX_RESERVE_BUFFERS in mudi_usb.c
+ *          and plan glowing-sphinx. Cost: ~+270 B RAM (ib+ob), all MUDI products.
  */
 #if !defined(MIDI_USB_BUFFERS_NUMBER) || defined(__DOXYGEN__)
-#define MIDI_USB_BUFFERS_NUMBER   2
+#define MIDI_USB_BUFFERS_NUMBER   4
 #endif
 
 /**

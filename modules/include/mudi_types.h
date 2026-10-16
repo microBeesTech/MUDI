@@ -39,9 +39,10 @@ typedef struct {
 	uint8_t encoder_line_b_status[8];
 	time_msecs_t encoder_line_a_time[8];
 	time_msecs_t encoder_line_b_time[8];
-	/* Timestamp (ms) of the last emitted event per encoder, used to measure the
-	 * inter-detent interval that is reported as the rotation-speed (gain) signal. */
-	time_msecs_t encoder_last_event_time[8];
+	/* System time of the last emitted event per encoder, used to measure the
+	 * inter-detent interval that is reported as the rotation-speed (gain) signal.
+	 * Kept in ticks (not ms) so the difference is wrap-safe via chTimeDiffX(). */
+	systime_t encoder_last_event_time[8];
 	/* Quadrature transition decoder state (per encoder). encoder_prev_ab holds the
 	 * previous 2-bit sample (A<<1)|B; encoder_accum accumulates signed sub-steps over
 	 * the current 00 -> ... -> 00 detent excursion. This replaces the old edge-order
@@ -146,6 +147,11 @@ typedef struct {
 	uint8_t leds_polarity;
 	uint8_t leds_brightness;
 	uint8_t leds_num;
+	/* Shift-register driver only: number of daisy-chained bytes physically present on the
+	 * board (e.g. 3 for a 3x 74HC595 chain). Shifting only those bytes instead of the whole
+	 * MAX_LEDS_NUM/8 buffer cuts the bit-banged transfer time, which matters when the frame
+	 * is re-shifted at the dimmer rate. 0 keeps the legacy full-buffer behaviour. */
+	uint8_t leds_chain_bytes;
 	uint8_t leds_order[WS2812_LED_N];
 #if defined(MUDI_LEDS_USE_WS2812B) && MUDI_LEDS_USE_WS2812B == TRUE
 	PWMDriver * leds_pwmDriver;

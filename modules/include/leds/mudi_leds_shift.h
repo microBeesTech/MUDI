@@ -18,5 +18,6 @@ void mudi_leds_toggle_led(uint8_t);
 void mudi_leds_all_off(void);
 void mudi_leds_all_on(void);
 void mudi_leds_set_brightness(uint8_t lum);
+void mudi_leds_set_dim_exempt(uint8_t led_num, uint8_t exempt);
 
 #endif /* MODULES_LEDS_LEDS_H_ */

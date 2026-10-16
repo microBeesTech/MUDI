@@ -167,22 +167,35 @@ void mudi_midi_serial_manage_midi_message(uint8_t isMidiRunningStatus, uint8_t r
 
 void mudi_midi_serial_send(mudi_message_t* swm) {
 	uint8_t mlen = mudi_utils_get_midi_message_length(swm->msg_data[0]);
+	SerialDriver *sd = config_ptr->midi_serial_config.serialDriver;
+
+	if (mlen == 0) {
+		//Is a SYSEX Message (handled elsewhere)
+		return;
+	}
+
+	/* Non-blocking, atomic DIN MIDI out: only emit if the WHOLE message fits in
+	 * the serial TX queue, otherwise drop it. This keeps the sequencer tick
+	 * thread (the only caller) from ever blocking on DIN backpressure and avoids
+	 * partial/corrupt MIDI on the wire. The TX ISR only frees space, so the
+	 * check is a conservative lower bound; the following sdPut()s cannot block.
+	 * (Design: plan glowing-sphinx.) */
+	if (oqGetEmptyI(&sd->oqueue) < (size_t)mlen) {
+		return;
+	}
 
 	switch (mlen) {
-	case (0):
-		//Is a SYSEX Message
-		break;
 	case (1):
-		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[0]);
+		sdPut(sd, swm->msg_data[0]);
 		break;
 	case (2):
-		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[0]);
-		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[1]);
+		sdPut(sd, swm->msg_data[0]);
+		sdPut(sd, swm->msg_data[1]);
 		break;
 	case (3):
-		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[0]);
-		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[1]);
-		sdPut(config_ptr->midi_serial_config.serialDriver, swm->msg_data[2]);
+		sdPut(sd, swm->msg_data[0]);
+		sdPut(sd, swm->msg_data[1]);
+		sdPut(sd, swm->msg_data[2]);
 		break;
 	}
 }

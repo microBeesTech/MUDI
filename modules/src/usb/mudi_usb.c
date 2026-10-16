@@ -11,6 +11,55 @@ mudi_usb_config_t muc;
 static midi_sysex_state_t sysex_state;
 extern mudi_config_t *config_ptr;
 
+/* --- Non-blocking, atomic MIDI-USB transmit (musical vs UI/SysEx classes) ---
+ * The sequencer note engine (ProcessMessageThread, high prio) and the SysEx
+ * reply path (usb_midi_thread) share the single, small USB output buffer queue.
+ * With TIME_INFINITE writes a SysEx flood fills the queue and BLOCKS the note
+ * engine inside tick handling -> the transport mailbox is no longer drained ->
+ * the clock ISR drops ticks -> PLAY drags on CV/gate/DIN. To make timing immune
+ * to USB backpressure no send may ever block: we check the queue has room for
+ * the WHOLE message and drop it otherwise (atomic - never a partial/corrupt MIDI
+ * stream). UI/SysEx traffic additionally leaves a reserve of empty buffers so
+ * realtime musical traffic (notes/clock) always has room. A single TX mutex
+ * serializes writers so the check-then-write is atomic; priority inheritance
+ * bounds the note engine's wait to a RAM memcpy, never to the USB host pace.
+ * (Design: plan glowing-sphinx.) */
+#ifndef MUDI_MIDI_USB_TX_RESERVE_BUFFERS
+#define MUDI_MIDI_USB_TX_RESERVE_BUFFERS  1U   /* empty buffers kept for musical traffic */
+#endif
+/* Worst-case coalesced SysEx: header(2) + ceil(len/3) payload + terminator(1)
+ * packets, 4 bytes each. Sized on the RX SysEx max so any reply fits. */
+#define MUDI_MIDI_USB_TX_COALESCE_BYTES \
+  ((((size_t)(HAL_MIDI_USB_SYSEX_MAX_LEN) / 3U) + 4U) * 4U)
+
+static mutex_t  midi_usb_tx_mtx;
+static uint8_t  midi_usb_tx_buf[MUDI_MIDI_USB_TX_COALESCE_BYTES];
+
+/* Empty buffers currently available in the output queue. Between sends the
+ * "current" buffer pointer is always NULL (every _write ends with obqFlush,
+ * which posts the partial buffer), so free space == bcounter buffers. */
+static inline size_t mudi_midi_usb_obq_free_buffers(void) {
+	return bqSpaceI(&muc.midiusbdriver->obqueue);
+}
+
+/* Number of output buffers a coalesced write of n bytes will consume. */
+static inline size_t mudi_midi_usb_bytes_to_buffers(size_t n) {
+	size_t usable = muc.midiusbdriver->obqueue.bsize - sizeof(size_t);
+	return (n + usable - 1U) / usable;
+}
+
+/* Atomic, non-blocking write of a complete message. Emits the whole buffer only
+ * if it fits leaving `reserve` empty buffers, otherwise drops it. Never blocks
+ * the caller on USB backpressure. Caller must NOT already hold midi_usb_tx_mtx. */
+static void mudi_midi_usb_tx_atomic(const uint8_t *bp, size_t n, size_t reserve) {
+	chMtxLock(&midi_usb_tx_mtx);
+	if (mudi_midi_usb_obq_free_buffers() >= (mudi_midi_usb_bytes_to_buffers(n) + reserve)) {
+		/* Space guaranteed -> obqWriteTimeout(TIME_INFINITE) cannot block. */
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, bp, n);
+	}
+	chMtxUnlock(&midi_usb_tx_mtx);
+}
+
 static THD_WORKING_AREA(usb_midi_thread_wa, 512 + MUDI_MIDI_USB_SYSEX_MAX_LEN);static THD_FUNCTION(usb_midi_thread, arg) {
 	(void)arg;
 	chRegSetThreadName("midi_receiver");
@@ -37,6 +86,8 @@ void mudi_midi_usb_init(MidiUSBDriver *mdu, USBConfig *uc, MidiUSBConfig *muconf
 	muc.midiusbdriver = mdu;
 	muc.usbconfig = uc;
 	muc.midiusbcfg = muconf;
+
+	chMtxObjectInit(&midi_usb_tx_mtx);
 
 	mduObjectInit(muc.midiusbdriver);
 }
@@ -105,7 +156,8 @@ void mudi_midi_usb_MidiSend1(uint8_t port, uint8_t b0) {
 	tx[2] = 0;
 	tx[3] = 0;
 
-	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+	/* Musical (realtime) class: may use the full queue, drops on congestion. */
+	mudi_midi_usb_tx_atomic(&tx[0], 4, 0U);
 }
 //---------------------------------------------------------------------------------
 void mudi_midi_usb_MidiSend2(uint8_t port, uint8_t b0, uint8_t b1) {
@@ -115,7 +167,7 @@ void mudi_midi_usb_MidiSend2(uint8_t port, uint8_t b0, uint8_t b1) {
 	tx[2] = b1;
 	tx[3] = 0;
 
-	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+	mudi_midi_usb_tx_atomic(&tx[0], 4, 0U);
 }
 //---------------------------------------------------------------------------------
 void mudi_midi_usb_MidiSend3(uint8_t port, uint8_t b0, uint8_t b1, uint8_t b2) {
@@ -125,128 +177,143 @@ void mudi_midi_usb_MidiSend3(uint8_t port, uint8_t b0, uint8_t b1, uint8_t b2) {
 	tx[2] = b1;
 	tx[3] = b2;
 
-	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+	mudi_midi_usb_tx_atomic(&tx[0], 4, 0U);
 }
 //---------------------------------------------------------------------------------
 
 void mudi_midi_usb_send_sysexclusive(uint8_t port, uint8_t *sysdata, size_t len) {
-	uint8_t tx[4];
-	port = (((port - 1) & 0x0F) << 4);
+	uint8_t p = (((port - 1) & 0x0F) << 4);
+	size_t i = 0;
 
-	// SysEx Start
-	tx[0] = port | 0x04;
-	tx[1] = 0xF0;
-	tx[2] = SYSEXCL_MANUF1;
-	tx[3] = SYSEXCL_MANUF2;
-	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+	/* UI/SysEx class: coalesce the whole SysEx into one atomic, non-blocking
+	 * write, leaving a reserve of empty buffers for realtime musical traffic.
+	 * The shared assembly buffer is protected by the same TX mutex. */
+	chMtxLock(&midi_usb_tx_mtx);
 
-	tx[0] = port | 0x04;
-	tx[1] = SYSEXCL_MANUF3;
-	tx[2] = muc.midiusbdriver->deviceID;
-	tx[3] = SYSEXCL_DEVMODEL;
-	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+	// SysEx Start (2 header packets)
+	midi_usb_tx_buf[i++] = p | 0x04;
+	midi_usb_tx_buf[i++] = 0xF0;
+	midi_usb_tx_buf[i++] = SYSEXCL_MANUF1;
+	midi_usb_tx_buf[i++] = SYSEXCL_MANUF2;
+
+	midi_usb_tx_buf[i++] = p | 0x04;
+	midi_usb_tx_buf[i++] = SYSEXCL_MANUF3;
+	midi_usb_tx_buf[i++] = muc.midiusbdriver->deviceID;
+	midi_usb_tx_buf[i++] = SYSEXCL_DEVMODEL;
 
 	while (len > 2) {
-		tx[0] = port | 0x04;
-		tx[1] = sysdata[0];
-		tx[2] = sysdata[1];
-		tx[3] = sysdata[2];
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		if ((i + 4U + 4U) > sizeof(midi_usb_tx_buf)) {
+			/* Oversized SysEx (never happens for real replies) -> drop. */
+			chMtxUnlock(&midi_usb_tx_mtx);
+			return;
+		}
+		midi_usb_tx_buf[i++] = p | 0x04;
+		midi_usb_tx_buf[i++] = sysdata[0];
+		midi_usb_tx_buf[i++] = sysdata[1];
+		midi_usb_tx_buf[i++] = sysdata[2];
 
 		sysdata += 3;
 		len -= 3;
 	}
 
-	// left with 2 bytes or less
+	// left with 2 bytes or less (terminator packet)
 	switch (len) {
 	case 0:
-		tx[0] = port | 0x05;
-		tx[1] = 0xf7;
-		tx[2] = 0;
-		tx[3] = 0;
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		midi_usb_tx_buf[i++] = p | 0x05;
+		midi_usb_tx_buf[i++] = 0xf7;
+		midi_usb_tx_buf[i++] = 0;
+		midi_usb_tx_buf[i++] = 0;
 	break;
 
 	case 1:
-		tx[0] = port | 0x06;
-		tx[1] = sysdata[0];
-		tx[2] = 0xf7;
-		tx[3] = 0;
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		midi_usb_tx_buf[i++] = p | 0x06;
+		midi_usb_tx_buf[i++] = sysdata[0];
+		midi_usb_tx_buf[i++] = 0xf7;
+		midi_usb_tx_buf[i++] = 0;
 	break;
 
 	case 2:
-		tx[0] = port | 0x07;
-		tx[1] = sysdata[0];
-		tx[2] = sysdata[1];
-		tx[3] = 0xf7;
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		midi_usb_tx_buf[i++] = p | 0x07;
+		midi_usb_tx_buf[i++] = sysdata[0];
+		midi_usb_tx_buf[i++] = sysdata[1];
+		midi_usb_tx_buf[i++] = 0xf7;
 	break;
 
 	default:
-		chDbgCheck(FALSE);
 	break;
 	}
+
+	if (mudi_midi_usb_obq_free_buffers() >=
+			(mudi_midi_usb_bytes_to_buffers(i) + MUDI_MIDI_USB_TX_RESERVE_BUFFERS)) {
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, midi_usb_tx_buf, i);
+	}
+	chMtxUnlock(&midi_usb_tx_mtx);
 }
 
 void mudi_midi_usb_send_id_sysexclusive(uint8_t port, uint8_t *sysdata, size_t len) {
-	uint8_t tx[4];
-	port = (((port - 1) & 0x0F) << 4);
+	uint8_t p = (((port - 1) & 0x0F) << 4);
+	size_t i = 0;
 
-	// SysEx Start
-	tx[0] = port | 0x04;
-	tx[1] = 0xF0;
-	tx[2] = 0x7E;
-	tx[3] = 0x00;
-	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+	/* UI/SysEx class: coalesced, atomic, non-blocking (see mudi_midi_usb_send_sysexclusive). */
+	chMtxLock(&midi_usb_tx_mtx);
 
-	tx[0] = port | 0x04;
-	tx[1] = 0x06;
-	tx[2] = 0x02;
-	tx[3] = SYSEXCL_MANUF1;
-	muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+	// SysEx Start (2 header packets)
+	midi_usb_tx_buf[i++] = p | 0x04;
+	midi_usb_tx_buf[i++] = 0xF0;
+	midi_usb_tx_buf[i++] = 0x7E;
+	midi_usb_tx_buf[i++] = 0x00;
+
+	midi_usb_tx_buf[i++] = p | 0x04;
+	midi_usb_tx_buf[i++] = 0x06;
+	midi_usb_tx_buf[i++] = 0x02;
+	midi_usb_tx_buf[i++] = SYSEXCL_MANUF1;
 
 	while (len > 2) {
-		tx[0] = port | 0x04;
-		tx[1] = sysdata[0];
-		tx[2] = sysdata[1];
-		tx[3] = sysdata[2];
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		if ((i + 4U + 4U) > sizeof(midi_usb_tx_buf)) {
+			chMtxUnlock(&midi_usb_tx_mtx);
+			return;
+		}
+		midi_usb_tx_buf[i++] = p | 0x04;
+		midi_usb_tx_buf[i++] = sysdata[0];
+		midi_usb_tx_buf[i++] = sysdata[1];
+		midi_usb_tx_buf[i++] = sysdata[2];
 
 		sysdata += 3;
 		len -= 3;
 	}
 
-	// left with 2 bytes or less
+	// left with 2 bytes or less (terminator packet)
 	switch (len) {
 	case 0:
-		tx[0] = port | 0x05;
-		tx[1] = 0xf7;
-		tx[2] = 0;
-		tx[3] = 0;
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		midi_usb_tx_buf[i++] = p | 0x05;
+		midi_usb_tx_buf[i++] = 0xf7;
+		midi_usb_tx_buf[i++] = 0;
+		midi_usb_tx_buf[i++] = 0;
 	break;
 
 	case 1:
-		tx[0] = port | 0x06;
-		tx[1] = sysdata[0];
-		tx[2] = 0xf7;
-		tx[3] = 0;
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		midi_usb_tx_buf[i++] = p | 0x06;
+		midi_usb_tx_buf[i++] = sysdata[0];
+		midi_usb_tx_buf[i++] = 0xf7;
+		midi_usb_tx_buf[i++] = 0;
 	break;
 
 	case 2:
-		tx[0] = port | 0x07;
-		tx[1] = sysdata[0];
-		tx[2] = sysdata[1];
-		tx[3] = 0xf7;
-		muc.midiusbdriver->vmt->write(muc.midiusbdriver, &tx[0], 4);
+		midi_usb_tx_buf[i++] = p | 0x07;
+		midi_usb_tx_buf[i++] = sysdata[0];
+		midi_usb_tx_buf[i++] = sysdata[1];
+		midi_usb_tx_buf[i++] = 0xf7;
 	break;
 
 	default:
-		chDbgCheck(FALSE);
 	break;
 	}
+
+	if (mudi_midi_usb_obq_free_buffers() >=
+			(mudi_midi_usb_bytes_to_buffers(i) + MUDI_MIDI_USB_TX_RESERVE_BUFFERS)) {
+		muc.midiusbdriver->vmt->write(muc.midiusbdriver, midi_usb_tx_buf, i);
+	}
+	chMtxUnlock(&midi_usb_tx_mtx);
 }
 
 //---------------------------------------------------------------------------------
