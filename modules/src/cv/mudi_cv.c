@@ -88,7 +88,8 @@ void mudi_cv_drive_gate() {
 }
 
 void mudi_cv_apply_pb_variation(uint16_t pbVariation){
-	float variation_perc = ((float)pbVariation) / 16384.0f;
+	// 14-bit pitch bend is centred on 8192: -1.0 (full down) .. +1.0 (full up), 0 at rest
+	float variation_perc = ((float)pbVariation - 8192.0f) / 8192.0f;
 	pitchbend_var_in_millivolt = (1000.0f / 12.0f) * config_ptr->cv_config.pitch_bend_range * variation_perc;
 	mudi_cv_set_pitch_value(refNote_memory);
 }
@@ -116,7 +117,9 @@ void mudi_cv_set_pitch_value(uint8_t ref_note) {
 	}
 	case (PITCH_CV_OUTPUT_VOLTS_PER_OCTAVE): {
 		if (relative_note >= 0) {
-			cv1_duty = (pwmcnt_t) ((PITCH_OCTAVE_DUTY_UNIT * ((float) relative_note)) + pitchbend_var_in_millivolt);
+			// A downward bend on the lowest note can go below 0: clamp (negative -> unsigned is UB)
+			float cv1_value = (PITCH_OCTAVE_DUTY_UNIT * ((float) relative_note)) + pitchbend_var_in_millivolt;
+			cv1_duty = (cv1_value > 0.0f) ? (pwmcnt_t) cv1_value : 0;
 			cv2_duty = (pwmcnt_t) (PITCH_NOTE_DUTY_UNIT * ((float) u));
 		} else {
 			cv1_duty = 0;

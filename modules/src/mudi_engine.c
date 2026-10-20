@@ -115,12 +115,13 @@ static THD_FUNCTION( ProcessMessageThread, arg) {
 
 #if defined(MUDI_USE_CV) && MUDI_USE_CV == TRUE
 				//If message is Aftertouch check if we have to drive MOD voltage out
-				if ((mm->msg_data[0] == MUDI_MIDI_CHANNEL_PRESSURE)) {
+				// Status nibble only: the product may send on any MIDI channel, not just channel 1
+				if (((mm->msg_data[0] & 0xF0) == MUDI_MIDI_CHANNEL_PRESSURE)) {
 					if (config_ptr->cv_config.mod_cv_source == MOD_CV_SOURCE_AFTERTOUCH) {
 						mudi_cv_set_mod_value(mm->msg_data[1]);
 					}
 				}
-				if ((mm->msg_data[0] == MUDI_MIDI_PITCH_BEND)) {
+				if (((mm->msg_data[0] & 0xF0) == MUDI_MIDI_PITCH_BEND)) {
 					mudi_cv_apply_pb_variation((mm->msg_data[2] << 7) | mm->msg_data[1]);
 				}
 				mudi_engine_drive_cv(mm);
