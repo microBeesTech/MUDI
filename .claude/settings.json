@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__iamonstage__song_message_set_value"
+    ]
+  }
+}
